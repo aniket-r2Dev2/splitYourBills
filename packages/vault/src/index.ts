@@ -4,7 +4,7 @@
  */
 export interface RecordStore {
   read(): Promise<string | null>;
-  compareAndSwap(expected: string | null, next: string): Promise<boolean>;
+  compareAndSwap(expected: string | null, next: string | null): Promise<boolean>;
 }
 export type Validator<T> = (value: unknown) => value is T;
 type Envelope = { version: 1; iterations: number; salt: string; iv: string; ciphertext: string };
@@ -119,6 +119,21 @@ export class Vault<T> {
       this.#session = {...session,raw};
     } finally { this.#busy = false; }
   }
+  /** Delete only the exact record authenticated by the current session. */
+  async erase(passphrase:string): Promise<void> {
+    const generation=this.#start();
+    try {
+      const session=this.#session;
+      if(!session)throw new Error("Vault locked");
+      await open(session.raw,passphrase,this.validate);
+      this.#check(generation);
+      if(!await this.store.compareAndSwap(session.raw,null)){
+        this.lock();
+        throw new Error("Concurrent vault change; unlock again");
+      }
+      this.lock();
+    }finally{this.#busy=false}
+  }
   /** Encrypted backup only, even while locked. */
   async backup(): Promise<string> {
     const raw = await this.store.read();
@@ -166,7 +181,7 @@ export class IndexedDbStore implements RecordStore {
       tx.onerror = () => reject(tx.error);
     });
   }
-  compareAndSwap(expected:string|null,next:string): Promise<boolean> {
+  compareAndSwap(expected:string|null,next:string|null): Promise<boolean> {
     return new Promise((resolve,reject) => {
       const tx = this.db.transaction("vault","readwrite");
       const store = tx.objectStore("vault");
@@ -174,7 +189,7 @@ export class IndexedDbStore implements RecordStore {
       let changed = false;
       request.onsuccess = () => {
         if ((request.result ?? null) === expected) {
-          store.put(next,"record");
+          if(next===null)store.delete("record");else store.put(next,"record");
           changed = true;
         }
       };
