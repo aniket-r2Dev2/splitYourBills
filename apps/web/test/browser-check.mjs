@@ -117,5 +117,21 @@ try{
  await selectBackup(outputs[0]);await byLabel("Backup passphrase",pass);await click("Restore backup");await until(heading("Welcome back"));
  await byLabel("Passphrase",pass);await click("Unlock");await until(has("Welcome, Renamed profile"));
  await cmd("Page.reload");await until(heading("Welcome back"));
+
+ await until("!!navigator.serviceWorker.controller");
+ const cached=(await cmd("Runtime.evaluate",{expression:"(async()=>{const keys=await caches.keys();const cache=await caches.open(keys.find(k=>k.startsWith('splitlume-shell:')));return (await cache.keys()).map(r=>new URL(r.url).pathname)})()",awaitPromise:true,returnByValue:true})).result.value;
+ assert.ok(cached.includes("/index.html"));assert.ok(cached.includes("/modules/apps/web/src/main.js"));
+ assert.ok(cached.every(p=>/^\/(?:index\.html|style\.css|manifest\.webmanifest|brand\.svg|icon-(?:192|512|maskable)\.png|modules\/.+\.js)$/.test(p)));
+ await cmd("Network.enable");
+ await cmd("Network.emulateNetworkConditions",{offline:true,latency:0,downloadThroughput:0,uploadThroughput:0});
+ await cmd("Page.reload");await until(heading("Welcome back"));
+ await byLabel("Passphrase",pass);await click("Unlock");await until(has("Welcome, Renamed profile"));
+ await click("Groups");await click("Open group");await until(has("Alex pays Renamed profile: ₹6.00"));
+ await byLabel("Settlement amount (₹)","6.00");await click("Record settlement");await until(has("Everyone is settled up."));
+ await cmd("Page.reload");await until(heading("Welcome back"));
+ await byLabel("Passphrase",pass);await click("Unlock");await until(heading("Overview"));
+ await click("Groups");await click("Open group");await until(has("Everyone is settled up."));
+ await cmd("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+ console.log("PASS: offline reload, unlock, settlement and persistent encrypted data; only static assets cached");
  console.log("PASS: data export, authenticated deletion and recovery; onboarding, unlock failure, lock, reload, group persistence, expenses, multiple payers, exact splits, settlements, undo, five responsive widths and system themes");
 }finally{ws.close()}
