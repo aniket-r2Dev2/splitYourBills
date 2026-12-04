@@ -1,6 +1,6 @@
 /** All amounts are nonnegative integer minor units in a single currency. */
 export type Allocation = Readonly<{ personId: string; amount: number }>;
-export type Expense = Readonly<{ kind: "expense"; id: string; amount: number; payers: readonly Allocation[]; shares: readonly Allocation[] }>;
+export type Expense = Readonly<{ kind: "expense"; id: string; description?: string; date?: string; amount: number; payers: readonly Allocation[]; shares: readonly Allocation[] }>;
 export type Settlement = Readonly<{ kind: "settlement"; id: string; from: string; to: string; amount: number }>;
 export type Entry = Expense | Settlement;
 export type Transfer = Omit<Settlement, "kind" | "id">;

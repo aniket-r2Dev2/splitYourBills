@@ -16,9 +16,14 @@ function person(x: unknown): x is Person {
 function allocation(x: unknown): boolean {
   return obj(x) && fields(x,["personId","amount"]) && ident(x.personId) && Number.isSafeInteger(x.amount) && (x.amount as number)>=0;
 }
+function validDate(x:unknown): boolean {
+  if(typeof x!=="string" || !/^\d{4}-\d{2}-\d{2}$/.test(x))return false;
+  const d=new Date(x+"T00:00:00Z");
+  return Number.isFinite(d.getTime()) && d.toISOString().slice(0,10)===x;
+}
 function entry(x: unknown): x is Entry {
   if (!obj(x) || !ident(x.id) || !Number.isSafeInteger(x.amount) || (x.amount as number)<=0) return false;
-  if (x.kind === "expense") return fields(x,["id","kind","amount","payers","shares"]) && Array.isArray(x.payers) && Array.isArray(x.shares) && x.payers.every(allocation) && x.shares.every(allocation);
+  if (x.kind === "expense") return fields(x,["id","kind","amount","payers","shares",...(["description","date"].filter(k=>Object.hasOwn(x,k)))]) && (!Object.hasOwn(x,"description") || label(x.description)) && (!Object.hasOwn(x,"date") || validDate(x.date)) && Array.isArray(x.payers) && Array.isArray(x.shares) && x.payers.every(allocation) && x.shares.every(allocation);
   return x.kind === "settlement" && fields(x,["id","kind","amount","from","to"]) && ident(x.from) && ident(x.to);
 }
 function group(x: unknown): x is Group {
