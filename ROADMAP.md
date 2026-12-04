@@ -1,6 +1,6 @@
 # Splitlume roadmap
 
-> Planning baseline: 2026-12-04. Splitlume is the proposed new identity for the existing project. No milestone is complete until its acceptance criteria and exact-head checks pass.
+> Planning baseline: 2026-12-04. Splitlume is the new identity for the existing project. No milestone is complete until its acceptance criteria and exact-head checks pass.
 
 ## Product direction
 
@@ -19,7 +19,7 @@ Split expenses. Keep life simple. Build an original, local-first, privacy-consci
 
 ## Brand and design
 
-Name: **Splitlume**. Meaning: split + light/clarity. Preliminary public name search found no obvious exact app match; trademark clearance and repository slug availability remain release checks. Target repository slug: splitlume. Tagline: Split expenses. Keep life simple.
+Name: **Splitlume**. Meaning: split + light/clarity. Preliminary public name search found no obvious exact app match; trademark clearance remains a release check. Repository slug: splitlume (rename verified). Tagline: Split expenses. Keep life simple.
 
 Use a minimal geometric split mark, wordmark, favicon, PWA icons and native icon variants; use original artwork. Forest #173F35, mint #B5E4C5, ivory #FAFAF9, ink #111816; semantic tokens with tested contrast. Prefer system typography or self-hosted licensed Manrope. System light/dark default with accessible optional override, persisted preferences, reduced motion, visible focus, text scaling, keyboard navigation. Desktop sidebar and mobile bottom navigation: Overview, Groups, Activity, Settings; primary add-expense action. Avoid unnecessary chrome and animation.
 
@@ -76,7 +76,7 @@ The inventory covers the core, collaboration, convenience, and advanced feature 
 ## P0 — Foundation and local-first web MVP (blocker)
 
 Tracker: #13. Deliver small PRs in this order:
-- M0: brand documentation and original SVG logo; rename package/display identity and GitHub repository when authorized tooling permits; preserve existing native identifiers until migration compatibility is assessed. Add CI for new workspace and progressively enforce all checks.
+- M0: brand documentation and original SVG logo; rename package/display identity; GitHub repository rename is complete; preserve existing native identifiers until migration compatibility is assessed. Add CI for new workspace and progressively enforce all checks.
 - M1: shared pure ledger and deterministic splits, exact rounding, multiple payers, recorded full/partial settlements, edits/deletes and undo. Add real unit/property-style regression tests for conservation, duplicate IDs and malformed input.
 - M2: encrypted local vault, profile creation, lock/unlock, auto-lock, recovery guidance, IndexedDB migrations and atomic transactions. Native adapter contract and prototype; no network auth needed. Encrypted backup/restore with version validation, wrong-password/tamper rejection, transactional import and explicit overwrite confirmation. CSV export warns about plaintext.
 - M3: responsive web shell and core flows: dashboard, groups, participants, expenses, detail, edit/delete, settle, settings, system theme, offline shell. Replace legacy placeholder flows in new implementation; retain legacy code until verified migration.
