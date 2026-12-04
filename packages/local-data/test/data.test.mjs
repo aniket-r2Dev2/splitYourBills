@@ -1,0 +1,59 @@
+import test from "node:test";
+import assert from "node:assert/strict";
+import { LocalRepository, validateLocalData } from "../dist/local-data/src/index.js";
+import { balances, equalSplit } from "../dist/ledger/src/index.js";
+class Store { raw=null; async read(){return this.raw} async compareAndSwap(old,next){if(old!==this.raw)return false;this.raw=next;return true} }
+const pass="a long unique test password";
+const group={id:"g",name:"Trip",currency:"INR",people:[{id:"a",name:"Alice"},{id:"b",name:"Bob"}],entries:[]};
+const expense={id:"e",kind:"expense",amount:1001,payers:[{personId:"a",amount:1001}],shares:equalSplit(1001,["a","b"])};
+async function fixture(t){const store=new Store();const repo=new LocalRepository(store);t.after(()=>repo.lock());await repo.create(pass,"Private profile");return {store,repo}}
+test("profile, groups, expenses and settlement persist; undo survives reload",async t=>{
+ const {store,repo}=await fixture(t);
+ await repo.change(s=>s.groups.push(group));
+ await repo.change(s=>s.groups[0].entries.push(expense));
+ await repo.change(s=>s.groups[0].entries.push({id:"s",kind:"settlement",from:"b",to:"a",amount:200}));
+ assert.deepEqual([...balances(["a","b"],repo.current().groups[0].entries)],[["a",300],["b",-300]]);
+ const next=new LocalRepository(store);t.after(()=>next.lock());await next.unlock(pass);
+ await next.undo();
+ assert.deepEqual([...balances(["a","b"],next.current().groups[0].entries)],[["a",500],["b",-500]]);
+ await next.undo();assert.equal(next.current().groups[0].entries.length,0);
+ await next.undo();assert.equal(next.current().groups.length,0);
+ await assert.rejects(next.undo(),/Nothing/);
+});
+test("invalid changes never persist and snapshots are detached",async t=>{
+ const {store,repo}=await fixture(t);await repo.change(s=>s.groups.push(group));const raw=store.raw;
+ const copy=repo.current();copy.groups[0].name="mutated";
+ assert.equal(repo.current().groups[0].name,"Trip");
+ await assert.rejects(repo.change(s=>s.groups[0].entries.push({...expense,amount:1})),/Invalid/);
+ await assert.rejects(repo.change(s=>s.profile.id="changed"),/identity/);
+ await assert.rejects(repo.change(s=>s.groups.push(group)),/Invalid/);
+ assert.equal(store.raw,raw);
+ let draft;await repo.change(s=>{draft=s;s.groups[0].name="Updated"});draft.groups[0].name="bad";
+ assert.equal(repo.current().groups[0].name,"Updated");
+});
+test("concurrent stale session locks rather than losing data",async t=>{
+ const {store,repo}=await fixture(t);const other=new LocalRepository(store);t.after(()=>other.lock());await other.unlock(pass);
+ await repo.change(s=>s.profile.name="New");await assert.rejects(other.change(s=>s.profile.name="Stale"),/Concurrent/);
+ assert.equal(other.unlocked,false);await other.unlock(pass);assert.equal(other.current().profile.name,"New");
+});
+test("backup restores encrypted profile and history; incorrect password preserves target",async t=>{
+ const {repo}=await fixture(t);await repo.change(s=>s.groups.push(group));const backup=await repo.backup();assert.ok(!backup.includes("Private profile"));
+ const target=new LocalRepository(new Store());t.after(()=>target.lock());await target.restore(backup,pass);
+ assert.equal(target.unlocked,false);await target.unlock(pass);assert.equal(target.current().groups.length,1);
+ await target.undo();assert.equal(target.current().groups.length,0);
+ await assert.rejects(target.restore(backup,"incorrect passphrase",true));assert.equal(target.current().groups.length,0);
+});
+test("idle lock and explicit lock discard repository state",async t=>{
+ const {store}=await fixture(t);const repo=new LocalRepository(store,30);t.after(()=>repo.lock());await repo.unlock(pass);
+ await new Promise(r=>setTimeout(r,100));assert.equal(repo.unlocked,false);assert.throws(()=>repo.current(),/locked/);
+ await repo.unlock(pass);repo.lock();await assert.rejects(repo.change(()=>{}),/locked/);
+});
+test("schema rejects unknown fields, version, duplicate people, invalid history",()=>{
+ const base={version:1,current:{profile:{id:"p",name:"P"},groups:[group]},undo:[]};
+ assert.equal(validateLocalData(base),true);
+ for(const bad of [{...base,version:2},{...base,extra:1},{...base,current:{...base.current,groups:[{...group,people:[group.people[0],group.people[0]]}]}},{...base,undo:[{...base.current,profile:{id:"different",name:"P"}}]}]) assert.equal(validateLocalData(bad),false);
+});
+test("bounded history retains only twenty undo snapshots",async t=>{
+ const {repo}=await fixture(t);for(let i=0;i<22;i++)await repo.change(s=>s.profile.name="Name "+i);
+ for(let i=0;i<20;i++)await repo.undo();assert.equal(repo.current().profile.name,"Name 1");await assert.rejects(repo.undo(),/Nothing/);
+});
