@@ -85,5 +85,37 @@ try{
  await click("Settings");await click("Undo last change");await until("!document.querySelector('button:disabled')");
  await click("Groups");await click("Open group");await until("document.querySelectorAll('.entry').length===2");
  assert.ok(await ev("Array.from(document.querySelectorAll('input,select')).every(i=>i.labels.length>0)"));
- console.log("PASS: onboarding, unlock failure, lock, reload, group persistence, expenses, multiple payers, exact splits, settlements, undo, five responsive widths and system themes");
+
+ await click("Settings");
+ await byLabel("Profile name","Renamed profile");await click("Save profile name");await until(has("Renamed profile"));
+ await ev("window.downloads=[];const original=URL.createObjectURL.bind(URL);URL.createObjectURL=b=>{window.downloads.push(b.text());return original(b)};HTMLAnchorElement.prototype.click=function(){}");
+ await click("Download encrypted backup");await until("window.downloads.length===1");
+ async function acceptDownload(text){
+  await new Promise((resolve,reject)=>{
+   const timer=setTimeout(()=>{ws.removeEventListener("message",listener);reject(Error("Export confirmation missing"))},5000);
+   function listener(event){const m=JSON.parse(event.data);if(m.method!=="Page.javascriptDialogOpening")return;clearTimeout(timer);ws.removeEventListener("message",listener);cmd("Page.handleJavaScriptDialog",{accept:true}).then(resolve,reject)}
+   ws.addEventListener("message",listener);ev("setTimeout(()=>Array.from(document.querySelectorAll('button')).find(b=>b.textContent==="+JSON.stringify(text)+").click(),0)").catch(reject);
+  });
+ }
+ await until("!document.querySelector('button:disabled')");
+ await acceptDownload("Export JSON");await until("window.downloads.length===2");await until("!document.querySelector('button:disabled')");
+ await acceptDownload("Export CSV");await until("window.downloads.length===3");await until("!document.querySelector('button:disabled')");
+ const outputs=(await cmd("Runtime.evaluate",{expression:"Promise.all(window.downloads)",awaitPromise:true,returnByValue:true})).result.value;
+ assert.ok(!outputs[0].includes("Renamed profile"));assert.equal(JSON.parse(outputs[1]).snapshot.profile.name,"Renamed profile");assert.ok(outputs[2].includes("amount_minor"));
+ async function selectBackup(raw){
+  await ev("(()=>{const dt=new DataTransfer();dt.items.add(new File(["+JSON.stringify(raw)+"],'backup.json',{type:'application/json'}));document.querySelector('input[type=file]').files=dt.files})()");
+ }
+ await selectBackup(outputs[0]);await byLabel("Backup passphrase","incorrect test passphrase");
+ await ev("Array.from(document.querySelectorAll('label')).find(l=>l.textContent==='Replace existing local data').querySelector('input').checked=true");
+ await click("Restore backup");await until(has("Restore failed."));assert.ok(await ev(has("Renamed profile")));
+ await byLabel("Profile name","Newer profile");await click("Save profile name");await until(has("Newer profile"));
+ await selectBackup(outputs[0]);await byLabel("Backup passphrase",pass);await ev("Array.from(document.querySelectorAll('label')).find(l=>l.textContent==='Replace existing local data').querySelector('input').checked=true");
+ await click("Restore backup");await until(heading("Welcome back"));
+ await byLabel("Passphrase",pass);await click("Unlock");await until(has("Welcome, Renamed profile"));
+ await click("Settings");await byLabel("Current passphrase",pass);await byLabel("Type DELETE to confirm","NO");await click("Delete local data");await until(has("Deletion failed."));
+ await byLabel("Current passphrase",pass);await byLabel("Type DELETE to confirm","DELETE");await click("Delete local data");await until(heading("Create your local profile"));
+ await selectBackup(outputs[0]);await byLabel("Backup passphrase",pass);await click("Restore backup");await until(heading("Welcome back"));
+ await byLabel("Passphrase",pass);await click("Unlock");await until(has("Welcome, Renamed profile"));
+ await cmd("Page.reload");await until(heading("Welcome back"));
+ console.log("PASS: data export, authenticated deletion and recovery; onboarding, unlock failure, lock, reload, group persistence, expenses, multiple payers, exact splits, settlements, undo, five responsive widths and system themes");
 }finally{ws.close()}
