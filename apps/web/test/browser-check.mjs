@@ -74,5 +74,16 @@ try{
  await click("Settings");await until(heading("Settings"));await click("Undo last change");
  await until("!document.querySelector('button:disabled')");await click("Groups");await click("Open group");await until(has("Alex pays Browser profile: ₹6.00"));
  assert.ok(await ev("Array.from(document.querySelectorAll('input')).every(i=>i.labels.length>0)"));
+ await cmd("Page.enable");
+ await new Promise((resolve,reject)=>{
+  const timer=setTimeout(()=>{ws.removeEventListener("message",listener);reject(Error("Delete confirmation missing"))},5000);
+  function listener(event){const m=JSON.parse(event.data);if(m.method!=="Page.javascriptDialogOpening")return;clearTimeout(timer);ws.removeEventListener("message",listener);cmd("Page.handleJavaScriptDialog",{accept:true}).then(resolve,reject)}
+  ws.addEventListener("message",listener);
+  ev("setTimeout(()=>Array.from(document.querySelectorAll('button')).find(b=>b.textContent==='Delete entry').click(),0)").catch(reject);
+ });
+ await until("document.querySelectorAll('.entry').length===1");
+ await click("Settings");await click("Undo last change");await until("!document.querySelector('button:disabled')");
+ await click("Groups");await click("Open group");await until("document.querySelectorAll('.entry').length===2");
+ assert.ok(await ev("Array.from(document.querySelectorAll('input,select')).every(i=>i.labels.length>0)"));
  console.log("PASS: onboarding, unlock failure, lock, reload, group persistence, expenses, multiple payers, exact splits, settlements, undo, five responsive widths and system themes");
 }finally{ws.close()}
