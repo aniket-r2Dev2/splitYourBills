@@ -113,6 +113,18 @@ export class LocalRepository {
       this.#accept(data,epoch);
     });
   }
+  async renameProfile(name:string): Promise<void> {
+    await this.change(d=>{
+      d.profile.name=name;
+      for(const g of d.groups)for(const person of g.people)if(person.id===d.profile.id)person.name=name;
+    });
+  }
+  async erase(passphrase:string): Promise<void> {
+    await this.#run(async ()=>{
+      await this.#vault.erase(passphrase);
+      this.lock();
+    });
+  }
   backup(): Promise<string> { return this.#vault.backup(); }
   async restore(raw:string,passphrase:string,overwrite=false): Promise<void> {
     await this.#run(async ()=>{
