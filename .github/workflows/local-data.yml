@@ -26,9 +26,10 @@ jobs:
         run: |
           python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/splitlume-http.log 2>&1 &
           server=$!
-          trap 'kill "$server"' EXIT
+          profile=$(mktemp -d)
+          trap 'kill "$server" "${browser:-}" 2>/dev/null || true; rm -rf "$profile"' EXIT
           for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/test/browser.html >/dev/null && break; sleep 1; done
           chrome=$(command -v google-chrome || command -v chromium)
-          timeout 90 "$chrome" --headless --no-sandbox --disable-dev-shm-usage --user-data-dir="$(mktemp -d)" --virtual-time-budget=30000 --dump-dom http://127.0.0.1:8765/test/browser.html > /tmp/splitlume-browser.html
-          cat /tmp/splitlume-browser.html
-          grep -q 'data-result="pass"' /tmp/splitlume-browser.html
+          "$chrome" --headless --no-sandbox --disable-dev-shm-usage --remote-debugging-port=9222 --user-data-dir="$profile" http://127.0.0.1:8765/test/browser.html > /tmp/splitlume-chrome.log 2>&1 &
+          browser=$!
+          node test/browser-check.mjs
