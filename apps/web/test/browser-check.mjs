@@ -29,6 +29,22 @@ try{
  await click("Groups");await until(heading("Groups"));
  await fill('input[type=text]',"Weekend trip");await click("Create group");
  await until("document.querySelector('strong')?.textContent==='Weekend trip'");
+
+ await click("Open group");
+ const byLabel=(text,value)=>ev("Array.from(document.querySelectorAll('label')).find(l=>l.firstChild?.textContent==="+JSON.stringify(text)+").querySelector('input').value="+JSON.stringify(value));
+ const has=text=>"document.body.textContent.includes("+JSON.stringify(text)+")";
+ await byLabel("Participant name","Alex");await click("Add participant");await until(has("Include Alex"));
+ await byLabel("Description","Dinner");await byLabel("Total amount (₹)","100.01");
+ await byLabel("Paid by Browser profile","100.01");
+ await click("Add expense");await until(has("Alex pays Browser profile: ₹"));
+ const initial=await ev("document.querySelector('.entry strong').textContent");assert.equal(initial,"Dinner");
+ await click("Edit expense");await until(has("Save expense"));
+ await byLabel("Total amount (₹)","120.00");await byLabel("Paid by Browser profile","70.00");await byLabel("Paid by Alex","50.00");
+ await byLabel("Share for Browser profile","60.00");await byLabel("Share for Alex","60.00");
+ await click("Save expense");await until(has("Alex pays Browser profile: ₹10.00"));
+ await byLabel("Settlement amount (₹)","4.00");await click("Record settlement");await until(has("Alex pays Browser profile: ₹6.00"));
+ await byLabel("Settlement amount (₹)","6.00");await click("Record settlement");await until(has("Everyone is settled up."));
+ await click("Back to groups");
  for(const width of [320,375,390,768,1440]){
   await cmd("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false});
   assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth"),"Horizontal overflow at "+width);
@@ -47,8 +63,9 @@ try{
  await cmd("Page.reload");await until(heading("Welcome back"));
  await fill('input[type=password]',pass);await click("Unlock");await until(heading("Overview"));
  await click("Groups");await until("document.querySelector('strong')?.textContent==='Weekend trip'");
+ await click("Open group");await until(has("Everyone is settled up."));
  await click("Settings");await until(heading("Settings"));await click("Undo last change");
- await until("!document.querySelector('button:disabled')");await click("Groups");await until("document.body.textContent.includes('No groups yet.')");
+ await until("!document.querySelector('button:disabled')");await click("Groups");await click("Open group");await until(has("Alex pays Browser profile: ₹6.00"));
  assert.ok(await ev("Array.from(document.querySelectorAll('input')).every(i=>i.labels.length>0)"));
- console.log("PASS: onboarding, unlock failure, lock, reload, group persistence, undo, five responsive widths and system themes");
+ console.log("PASS: onboarding, unlock failure, lock, reload, group persistence, expenses, multiple payers, exact splits, settlements, undo, five responsive widths and system themes");
 }finally{ws.close()}
