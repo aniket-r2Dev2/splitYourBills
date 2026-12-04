@@ -1,6 +1,6 @@
 # 💰 splitYourBills
 
-> A production-ready expense splitting app built with React Native, Expo, and Supabase
+> A work-in-progress shared-expense app built with React Native, Expo, and Supabase
 
 [![License](https://img.shields.io/badge/License-Apache%202.0-blue.svg)](LICENSE)
 [![React Native](https://img.shields.io/badge/React%20Native-0.74-blue.svg)](https://reactnative.dev/)
@@ -11,9 +11,11 @@
 
 ## 📱 What is splitYourBills?
 
-splitYourBills is a full-featured expense splitting application that helps you track shared expenses with friends, roommates, or groups. Split bills fairly, track who owes what, and settle debts seamlessly.
+splitYourBills is a shared-expense application under active development that helps you track expenses with friends, roommates, or groups. Split bills fairly, track who owes what, and settle debts seamlessly.
 
 ### ✨ Key Features
+
+> **Development status:** Some features below have API or UI foundations but are not yet wired end to end. See the [verified feature inventory and roadmap](ROADMAP.md) for exact status and next steps. No production readiness claim is made without a passing multi-account test and CI.
 
 - 🔐 **Secure Authentication** - Email/password authentication via Supabase
 - 👥 **Group Management** - Create and manage multiple expense groups
@@ -190,8 +192,8 @@ created_at timestamp
 ### 1. Expense Management
 
 - ✅ Add expenses with custom descriptions
-- ✅ Edit existing expenses
-- ✅ Delete expenses with confirmation
+- 🚧 Edit existing expenses (API and modal present; live screen wiring pending)
+- 🚧 Delete expenses with confirmation (live screen wiring pending)
 - ✅ View detailed expense breakdown
 - ✅ Attach expenses to specific groups
 
@@ -224,7 +226,7 @@ After Simplification:
 ### 4. Settlement Tracking
 
 - ✅ Record cash/online payments
-- ✅ Mark debts as settled
+- 🚧 Mark debts as settled (requires settlement table alignment and balance reconciliation)
 - ✅ View settlement history
 - ✅ Update balances in real-time
 
@@ -345,25 +347,17 @@ const settlements = simplifyDebts(balances);
 
 ## 🚧 Roadmap
 
-### Phase 2 - Enhanced UX (Planned)
+The comprehensive implementation plan, feature inventory, risk findings and acceptance checks are in **[ROADMAP.md](ROADMAP.md)**.
 
-- [ ] 🔔 Push notifications for expenses and settlements
-- [ ] 📊 Analytics and spending reports
-- [ ] 📷 Receipt scanning with OCR
-- [ ] 🌙 Dark mode support
-- [ ] 🌐 Multi-currency support
-- [ ] 🔄 Recurring expenses
-- [ ] 📴 Offline mode with sync
-- [ ] 🏆 Achievements and gamification
+| Phase | Focus | Tracking issue |
+| --- | --- | --- |
+| P0 | Database integrity, correct balances, expense editing, permissions and CI | [#13](https://github.com/aniket-r2Dev2/splitYourBills/issues/13) |
+| P1 | Group invitations, friends and every standard split method | [#14](https://github.com/aniket-r2Dev2/splitYourBills/issues/14) |
+| P2 | Recurring bills, notifications, search, exports and currencies | [#15](https://github.com/aniket-r2Dev2/splitYourBills/issues/15) |
+| P3 | Receipts, itemization, analytics and offline sync | [#16](https://github.com/aniket-r2Dev2/splitYourBills/issues/16) |
+| P4 | Cross-platform parity, payment integrations and product polish | [#17](https://github.com/aniket-r2Dev2/splitYourBills/issues/17) |
 
-### Phase 3 - Business Features (Future)
-
-- [ ] 💼 Team/business expense management
-- [ ] 📈 Budget limits and tracking
-- [ ] 📤 Export to PDF/CSV
-- [ ] 👥 Friend system
-- [ ] 💬 Comments on expenses
-- [ ] 🔍 Advanced search and filters
+**Next engineering priority:** Align settlement storage and balances, wire existing edit/delete code into the UI, fix rounding, and make automated checks executable.
 
 ---
 
