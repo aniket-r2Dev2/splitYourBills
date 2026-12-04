@@ -20,18 +20,18 @@ async function until(expression){const end=Date.now()+12000;while(Date.now()<end
 const heading=text=>"document.querySelector('h1')?.textContent==="+JSON.stringify(text);
 const click=text=>ev("Array.from(document.querySelectorAll('button')).find(b=>b.textContent==="+JSON.stringify(text)+").click()");
 const fill=(selector,value)=>ev("document.querySelector("+JSON.stringify(selector)+").value="+JSON.stringify(value));
+const byLabel=(text,value)=>ev("Array.from(document.querySelectorAll('label')).find(l=>l.firstChild?.textContent==="+JSON.stringify(text)+").querySelector('input').value="+JSON.stringify(value));
 const pass="a long browser test passphrase";
 try{
  await until(heading("Create your local profile"));
  await fill('input[type=text]',"Browser profile");
- await fill('input[type=password]',pass);
+ await byLabel("Passphrase",pass);
  await click("Create profile");await until(heading("Overview"));
  await click("Groups");await until(heading("Groups"));
  await fill('input[type=text]',"Weekend trip");await click("Create group");
  await until("document.querySelector('strong')?.textContent==='Weekend trip'");
 
  await click("Open group");
- const byLabel=(text,value)=>ev("Array.from(document.querySelectorAll('label')).find(l=>l.firstChild?.textContent==="+JSON.stringify(text)+").querySelector('input').value="+JSON.stringify(value));
  const has=text=>"document.body.textContent.includes("+JSON.stringify(text)+")";
  await byLabel("Participant name","Alex");await click("Add participant");await until(has("Include Alex"));
  await byLabel("Description","Invalid expense");await byLabel("Total amount (₹)","100.01");
@@ -63,12 +63,12 @@ try{
  }
  await click("Lock vault");await until(heading("Welcome back"));
  assert.ok(await ev("!document.body.textContent.includes('Weekend trip')"));
- await fill('input[type=password]',"incorrect test passphrase");await click("Unlock");
+ await byLabel("Passphrase","incorrect test passphrase");await click("Unlock");
  await until("document.querySelector('[role=alert]')?.textContent.includes('Cannot unlock')");
- await fill('input[type=password]',pass);await click("Unlock");await until(heading("Overview"));
+ await byLabel("Passphrase",pass);await click("Unlock");await until(heading("Overview"));
  await click("Groups");await until("document.querySelector('strong')?.textContent==='Weekend trip'");
  await cmd("Page.reload");await until(heading("Welcome back"));
- await fill('input[type=password]',pass);await click("Unlock");await until(heading("Overview"));
+ await byLabel("Passphrase",pass);await click("Unlock");await until(heading("Overview"));
  await click("Groups");await until("document.querySelector('strong')?.textContent==='Weekend trip'");
  await click("Open group");await until(has("Everyone is settled up."));
  await click("Settings");await until(heading("Settings"));await click("Undo last change");
