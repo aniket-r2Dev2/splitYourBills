@@ -1,0 +1,35 @@
+name: Local data integration
+on:
+  pull_request:
+  push:
+    branches: [main]
+permissions:
+  contents: read
+jobs:
+  local-data:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    defaults:
+      run:
+        working-directory: packages/local-data
+    steps:
+      - uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '22'
+      - run: npm ci --ignore-scripts
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm test
+      - run: npm audit --audit-level=high
+      - name: Real browser IndexedDB integration
+        run: |
+          python3 -m http.server 8765 --bind 127.0.0.1 > /tmp/splitlume-http.log 2>&1 &
+          server=$!
+          profile=$(mktemp -d)
+          trap 'kill "$server" "${browser:-}" 2>/dev/null || true; rm -rf "$profile"' EXIT
+          for i in $(seq 1 20); do curl -fsS http://127.0.0.1:8765/test/browser.html >/dev/null && break; sleep 1; done
+          chrome=$(command -v google-chrome || command -v chromium)
+          "$chrome" --headless --no-sandbox --disable-dev-shm-usage --remote-debugging-port=9222 --user-data-dir="$profile" http://127.0.0.1:8765/test/browser.html > /tmp/splitlume-chrome.log 2>&1 &
+          browser=$!
+          node test/browser-check.mjs

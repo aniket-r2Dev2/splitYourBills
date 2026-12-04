@@ -69,7 +69,7 @@ Use a minimal geometric split mark, wordmark, favicon, PWA icons and native icon
 | Platforms | Localization and accessibility | Not implemented | P4 |
 | Integrations | External payment handoffs and verification | Not implemented | P4 |
 | Integrations | Consented card/bank transaction import | Not implemented | P4 |
-| Quality | Automated CI, executable unit/integration tests, release gates | Partial (documentation, shared ledger and vault CI; app runtime checks pending) | P0 |
+| Quality | Automated CI, executable unit/integration tests, release gates | Partial (documentation, shared ledger, vault and local data CI; full app runtime checks pending) | P0 |
 
 The inventory covers the core, collaboration, convenience, and advanced feature families. Specific provider integrations may be geographically restricted, require compliance reviews, or depend on external APIs and pricing; they are **not** launch prerequisites for the free expense tracker.
 
@@ -119,4 +119,4 @@ Acceptance: native build and device smoke tests, platform-specific security and 
 
 ## Next increment
 
-The shared single-currency ledger package now has deterministic splits, multiple payers, settlement-inclusive balances, greedy simplification, snapshot edit/delete helpers and dedicated CI. This is an isolated foundation; the legacy app is not wired to it. The encrypted vault foundation adds Web Crypto encryption, passphrase unlock, atomic IndexedDB compare-and-swap and authenticated backup/restore. The cryptographic tests use an in-memory adapter; real browser integration is pending. Next: typed local profile and ledger persistence, browser integration tests, auto-lock and durable undo, then the responsive web shell. Full application migration remains pending.
+The shared single-currency ledger package now has deterministic splits, multiple payers, settlement-inclusive balances, greedy simplification, snapshot edit/delete helpers and dedicated CI. This is an isolated foundation; the legacy app is not wired to it. The encrypted vault foundation adds Web Crypto encryption, passphrase unlock, atomic IndexedDB compare-and-swap and authenticated backup/restore. The local-data package integrates versioned profiles, groups and validated single-currency ledgers with the encrypted vault, bounded durable undo and idle locking. Browser CI exercises IndexedDB reload, stale writes and backup restore. Next: responsive web shell, user-facing lock and activity handling, profile onboarding and core expense workflows. Full application migration remains pending.

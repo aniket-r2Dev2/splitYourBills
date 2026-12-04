@@ -1,0 +1,31 @@
+<!doctype html><meta charset="utf-8"><title>Local data browser integration</title><body data-result="pending"><pre id="result">Running</pre><script type="module">
+import { LocalRepository } from "../dist/local-data/src/index.js";
+import { IndexedDbStore } from "../dist/vault/src/index.js";
+import { balances } from "../dist/ledger/src/index.js";
+const assert=(v,m)=>{if(!v)throw Error(m)};
+const pass="browser integration test passphrase";
+const name="splitlume-browser-test";
+const result=document.querySelector("#result");
+try {
+ const store=await IndexedDbStore.connect(name);
+ const repo=new LocalRepository(store);
+ const stage=sessionStorage.getItem("stage");
+ if(!stage){
+  await repo.create(pass,"Private browser profile");
+  await repo.change(s=>s.groups.push({id:"g",name:"Trip",currency:"INR",people:[{id:"a",name:"A"},{id:"b",name:"B"}],entries:[{id:"e",kind:"expense",amount:100,payers:[{personId:"a",amount:100}],shares:[{personId:"a",amount:50},{personId:"b",amount:50}]}]}));
+  repo.lock();store.close();sessionStorage.setItem("stage","reload");location.reload();
+ } else {
+  await repo.unlock(pass);assert(repo.current().profile.name==="Private browser profile","reload persistence");
+  assert(balances(["a","b"],repo.current().groups[0].entries).get("b")===-50,"ledger");
+  const otherStore=await IndexedDbStore.connect(name);const other=new LocalRepository(otherStore);await other.unlock(pass);
+  await repo.change(s=>s.profile.name="Updated");
+  let rejected=false;try{await other.change(s=>s.profile.name="Stale")}catch{rejected=true}
+  assert(rejected&&!other.unlocked,"stale writer");
+  const raw=await store.read();assert(!raw.includes("Updated"),"plaintext");
+  const backup=await repo.backup();await repo.undo();assert(repo.current().profile.name==="Private browser profile","undo");
+  await repo.restore(backup,pass,true);await repo.unlock(pass);assert(repo.current().profile.name==="Updated","restore");
+  repo.lock();other.lock();store.close();otherStore.close();
+  document.body.dataset.result="pass";result.textContent="PASS";
+ }
+}catch(error){document.body.dataset.result="fail";result.textContent=String(error)}
+</script>
