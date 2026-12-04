@@ -1,12 +1,14 @@
-import { LocalRepository, type Snapshot } from "../../../packages/local-data/src/index.js";
+import { LocalRepository, type Snapshot, type Group } from "../../../packages/local-data/src/index.js";
 import { IndexedDbStore } from "../../../packages/vault/src/index.js";
-import { balances } from "../../../packages/ledger/src/index.js";
+import { balances, equalSplit, simplify, replaceEntry, removeEntry, type Expense, type Allocation } from "../../../packages/ledger/src/index.js";
 const root=document.querySelector<HTMLDivElement>("#app")!;
 let store:IndexedDbStore;
 let repo:LocalRepository;
 let exists=false;
 let busy=false;
 let page="Overview";
+let selectedGroup:string|null=null;
+let editing:string|null=null;
 let message="";
 const tabs=["Overview","Groups","Activity","Settings"];
 function el<K extends keyof HTMLElementTagNameMap>(tag:K, text="",cls=""):HTMLElementTagNameMap[K]{
@@ -19,7 +21,7 @@ function brand(){const b=el("div","","brand");const img=el("img");img.src="./bra
 function field(label:string,type:string,autocomplete:string){const l=el("label",label);const i=el("input");i.type=type;i.required=true;i.setAttribute("autocomplete",autocomplete);i.maxLength=type==="password"?1024:120;l.append(i);return {l,i}}
 function errorBox(){const n=el("p",message,"error");n.setAttribute("role","alert");return n}
 async function run(action:()=>Promise<void>,failure="Operation failed. Please try again."){
- if(busy)return;busy=true;message="";root.querySelectorAll("button,input").forEach(n=>{(n as HTMLButtonElement|HTMLInputElement).disabled=true});
+ if(busy)return;busy=true;message="";root.querySelectorAll("button,input,select").forEach(n=>{(n as HTMLButtonElement|HTMLInputElement|HTMLSelectElement).disabled=true});
  try{await action()}catch{message=failure}
  finally{busy=false;try{exists=(await store.read())!==null}catch{/* keep last known state */}render()}
 }
@@ -52,16 +54,97 @@ function dashboard(s:Snapshot,main:HTMLElement){
  main.append(cards);
 }
 function groups(s:Snapshot,main:HTMLElement){
+ const selected=s.groups.find(g=>g.id===selectedGroup);if(selected){groupDetail(selected,s,main);return}
  const list=el("section","","panel");list.append(el("h2","Your groups"));
- for(const g of s.groups){const row=el("div","","group");row.append(el("strong",g.name),el("span",g.people.length+" members · "+g.entries.length+" entries","muted"));list.append(row)}
+ for(const g of s.groups){const row=el("div","","group");row.append(el("strong",g.name),el("span",g.people.length+" members · "+g.entries.length+" entries","muted"));row.append(button("Open group",()=>{selectedGroup=g.id;editing=null;message="";render()}));list.append(row)}
  if(!s.groups.length)list.append(el("p","No groups yet.","muted"));
  const form=el("form","","form");const n=field("Group name","text","off");const submit=el("button","Create group","primary");submit.type="submit";form.append(n.l,submit);
  form.addEventListener("submit",e=>{e.preventDefault();const name=n.i.value.trim();void run(()=>repo.change(d=>{d.groups.push({id:crypto.randomUUID(),name,currency:"INR",people:[{...d.profile}],entries:[]})}),"Could not create group. Check its name or unlock again.")});
  list.append(form);main.append(list);
 }
+
+function moneyInput(label:string,initial=""){const f=field(label,"text","off");f.i.inputMode="decimal";f.i.value=initial;return f}
+function minor(text:string,allowZero=false):number{
+ const t=text.trim();if(!t&&allowZero)return 0;
+ if(!/^\d{1,14}(?:\.\d{1,2})?$/.test(t))throw Error("Enter a valid INR amount with at most two decimal places.");
+ const [whole,fraction=""]=t.split(".");const n=BigInt(whole!)*100n+BigInt(fraction.padEnd(2,"0"));
+ if(n>BigInt(Number.MAX_SAFE_INTEGER)||(!allowZero&&n===0n))throw Error("Amount outside supported range.");
+ return Number(n);
+}
+function decimal(n:number){return (BigInt(n)/100n).toString()+"."+String(BigInt(n)%100n).padStart(2,"0")}
+function choose(label:string,people:Group["people"]){const l=el("label",label);const i=el("select");for(const p of people){const o=el("option",p.name);o.value=p.id;i.append(o)}l.append(i);return {l,i}}
+function submit(form:HTMLFormElement,label:string,action:()=>Promise<void>){
+ const b=el("button",label,"primary");b.type="submit";form.append(b);
+ form.addEventListener("submit",e=>{e.preventDefault();void run(action,"Could not save. Check amounts, participants and exact totals, then try again.")});
+}
+function updateGroup(groupId:string,edit:(g:Group)=>void){return repo.change(d=>{const g=d.groups.find(g=>g.id===groupId);if(!g)throw Error("Group missing");edit(g)})}
+function groupDetail(g:Group,s:Snapshot,main:HTMLElement){
+ const byName=(id:string)=>g.people.find(p=>p.id===id)?.name??"Unknown participant";
+ main.append(button("Back to groups",()=>{selectedGroup=null;editing=null;render()}),el("h2",g.name));
+ const current=balances(g.people.map(p=>p.id),g.entries);
+ const members=el("section","","panel");members.append(el("h2","Participants"));
+ for(const p of g.people){
+  const row=el("div","","group");row.append(el("span",p.name+(p.id===s.profile.id?" (you)":"")),el("strong",format(BigInt(current.get(p.id)??0),g.currency)));
+  if(p.id!==s.profile.id&&!g.entries.some(e=>e.kind==="expense"?[...e.payers,...e.shares].some(a=>a.personId===p.id):e.from===p.id||e.to===p.id)){
+   row.append(button("Remove "+p.name,()=>{if(confirm("Remove this participant?"))void run(()=>updateGroup(g.id,d=>{d.people=d.people.filter(x=>x.id!==p.id)}))}));
+  }members.append(row)
+ }
+ const add=el("form","","form");const name=field("Participant name","text","off");add.append(name.l);
+ submit(add,"Add participant",()=>updateGroup(g.id,d=>{d.people.push({id:crypto.randomUUID(),name:name.i.value.trim()})}));members.append(add);main.append(members);
+ if(g.currency!=="INR"){main.append(el("p","Expense entry is currently available for INR groups only.","notice"));return}
+ const edit=g.entries.find((e):e is Expense=>e.id===editing&&e.kind==="expense");
+ const form=el("form","","panel");form.append(el("h2",edit?"Edit expense":"Add expense"));
+ const desc=field("Description","text","off");desc.i.value=edit?.description??"";
+ const date=field("Expense date","date","off");const now=new Date();date.i.value=edit?.date??(now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0"));
+ const total=moneyInput("Total amount (₹)",edit?decimal(edit.amount):"");form.append(desc.l,date.l,total.l);
+ const payerFields=g.people.map(p=>({p,...moneyInput("Paid by "+p.name,edit?decimal(edit.payers.find(a=>a.personId===p.id)?.amount??0):"")}));
+ const payerSet=el("fieldset");payerSet.append(el("legend","Amounts paid (must equal total)"));for(const a of payerFields)payerSet.append(a.l);form.append(payerSet);
+ const mode=el("label","Split method");const select=el("select");for(const [value,text] of [["equal","Equal split"],["exact","Custom amounts"]]){const opt=el("option",text);opt.value=value!;select.append(opt)}select.value=edit?"exact":"equal";mode.append(select);form.append(mode);
+ const shareSet=el("fieldset");shareSet.append(el("legend","Participants and shares"));
+ const shareFields=g.people.map(p=>{
+  const checked=el("input");checked.type="checkbox";checked.checked=edit?edit.shares.some(a=>a.personId===p.id):true;
+  const label=el("label","Include "+p.name,"check");label.prepend(checked);
+  const amount=moneyInput("Share for "+p.name,edit?decimal(edit.shares.find(a=>a.personId===p.id)?.amount??0):"");
+  shareSet.append(label,amount.l);return {p,checked,amount};
+ });
+ function sync(){for(const a of shareFields){a.amount.l.hidden=select.value!=="exact"||!a.checked.checked;a.amount.i.disabled=a.amount.l.hidden;a.amount.i.required=!a.amount.l.hidden}}
+ select.addEventListener("change",sync);for(const a of shareFields)a.checked.addEventListener("change",sync);sync();
+ // Zero or blank payer inputs are optional; the ledger validates the sum.
+ for(const p of payerFields)p.i.required=false;
+ form.append(shareSet);
+ submit(form,edit?"Save expense":"Add expense",async()=>{
+  const amount=minor(total.i.value);const payers:Allocation[]=payerFields.map(a=>({personId:a.p.id,amount:minor(a.i.value,true)})).filter(a=>a.amount>0);
+  const chosen=shareFields.filter(a=>a.checked.checked);
+  const shares=select.value==="equal"?equalSplit(amount,chosen.map(a=>a.p.id)):chosen.map(a=>({personId:a.p.id,amount:minor(a.amount.i.value,true)}));
+  const entry:Expense={kind:"expense",id:edit?.id??crypto.randomUUID(),description:desc.i.value.trim(),date:date.i.value,amount,payers,shares};
+  await updateGroup(g.id,d=>{d.entries=edit?replaceEntry(d.entries,entry):[...d.entries,entry]});editing=null;
+ });
+ if(edit)form.append(button("Cancel edit",()=>{editing=null;render()}));main.append(form);
+ const transfers=el("section","","panel");transfers.append(el("h2","Suggested repayments"));
+ const suggestions=simplify(current);
+ if(!suggestions.length)transfers.append(el("p","Everyone is settled up.","muted"));
+ for(const t of suggestions)transfers.append(el("p",byName(t.from)+" pays "+byName(t.to)+": "+format(BigInt(t.amount),g.currency)));
+ if(g.people.length>=2){
+  const settle=el("form","","form");const from=choose("Paid by",g.people);const to=choose("Paid to",g.people);const amount=moneyInput("Settlement amount (₹)");
+  if(suggestions[0]){from.i.value=suggestions[0].from;to.i.value=suggestions[0].to;amount.i.value=decimal(suggestions[0].amount)}
+  else to.i.selectedIndex=1;
+  settle.append(from.l,to.l,amount.l);
+  submit(settle,"Record settlement",()=>updateGroup(g.id,d=>{d.entries.push({kind:"settlement",id:crypto.randomUUID(),from:from.i.value,to:to.i.value,amount:minor(amount.i.value)})}));
+  transfers.append(settle);
+ }main.append(transfers);
+ const entries=el("section","","panel");entries.append(el("h2","Group entries"));
+ if(!g.entries.length)entries.append(el("p","No entries yet.","muted"));
+ for(const e of g.entries){
+  const row=el("div","","entry");row.append(el("strong",e.kind==="expense"?(e.description??"Expense"):"Settlement"),el("p",format(BigInt(e.amount),g.currency)));
+  if(e.kind==="expense"){if(e.date)row.append(el("small",e.date));row.append(el("small","Paid: "+e.payers.map(a=>byName(a.personId)+" "+format(BigInt(a.amount),g.currency)).join(", ")),el("small","Shares: "+e.shares.map(a=>byName(a.personId)+" "+format(BigInt(a.amount),g.currency)).join(", ")));row.append(button("Edit expense",()=>{editing=e.id;render()}))}
+  else row.append(el("small",byName(e.from)+" paid "+byName(e.to)));
+  row.append(button("Delete entry",()=>{if(confirm("Delete this entry? You can undo the change in Settings."))void run(async()=>{await updateGroup(g.id,d=>{d.entries=removeEntry(d.entries,e.id)});editing=null})}));entries.append(row)
+ }main.append(entries);
+}
+
 function activity(s:Snapshot,main:HTMLElement){
  const section=el("section","","panel");section.append(el("h2","Ledger entries"));
- let count=0;for(const g of s.groups)for(const entry of g.entries){count++;section.append(el("p",g.name+" · "+entry.kind+" · "+format(BigInt(entry.amount),g.currency)))}
+ let count=0;for(const g of s.groups)for(const entry of g.entries){count++;section.append(el("p",g.name+" · "+(entry.kind==="expense"?entry.description??"Expense":"Settlement")+" · "+format(BigInt(entry.amount),g.currency)))}
  if(!count)section.append(el("p","No recorded entries yet.","muted"));main.append(section);
 }
 function settings(s:Snapshot,main:HTMLElement){
@@ -70,13 +153,13 @@ function settings(s:Snapshot,main:HTMLElement){
  main.append(section);
 }
 function render(){
- if(!repo.unlocked){auth();return}
+ if(!repo.unlocked){selectedGroup=null;editing=null;auth();return}
  const s=repo.current();
  const shell=el("div","","shell");const aside=el("aside");aside.append(brand());
  const nav=el("nav");nav.setAttribute("aria-label","Main navigation");
- for(const tab of tabs){const b=button(tab,()=>{page=tab;message="";render();document.querySelector<HTMLElement>("#main")?.focus()});if(page===tab)b.setAttribute("aria-current","page");nav.append(b)}
+ for(const tab of tabs){const b=button(tab,()=>{page=tab;selectedGroup=null;editing=null;message="";render();document.querySelector<HTMLElement>("#main")?.focus()});if(page===tab)b.setAttribute("aria-current","page");nav.append(b)}
  aside.append(nav);
- const main=el("main");main.id="main";main.tabIndex=-1;const top=el("header","","top");top.append(el("h1",page),button("Lock vault",()=>{repo.lock();message="";render()}));main.append(top,errorBox());
+ const main=el("main");main.id="main";main.tabIndex=-1;const top=el("header","","top");top.append(el("h1",page),button("Lock vault",()=>{repo.lock();selectedGroup=null;editing=null;message="";render()}));main.append(top,errorBox());
  if(page==="Overview")dashboard(s,main);else if(page==="Groups")groups(s,main);else if(page==="Activity")activity(s,main);else settings(s,main);
  shell.append(aside,main);root.replaceChildren(shell);
 }
