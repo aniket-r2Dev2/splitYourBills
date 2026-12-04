@@ -57,3 +57,15 @@ test("bounded history retains only twenty undo snapshots",async t=>{
  const {repo}=await fixture(t);for(let i=0;i<22;i++)await repo.change(s=>s.profile.name="Name "+i);
  for(let i=0;i<20;i++)await repo.undo();assert.equal(repo.current().profile.name,"Name 1");await assert.rejects(repo.undo(),/Nothing/);
 });
+
+test("rename propagates to group identity; erase requires current passphrase and rejects stale session",async t=>{
+ const {store,repo}=await fixture(t);const id=repo.current().profile.id;
+ await repo.change(s=>s.groups.push({...group,people:[s.profile],entries:[]}));
+ await repo.renameProfile("Renamed");assert.equal(repo.current().groups[0].people[0].name,"Renamed");assert.equal(repo.current().profile.id,id);
+ const stale=new LocalRepository(store);t.after(()=>stale.lock());await stale.unlock(pass);
+ await repo.renameProfile("Latest");const before=store.raw;
+ await assert.rejects(repo.erase("wrong test passphrase"));assert.equal(store.raw,before);
+ await assert.rejects(stale.erase(pass),/Concurrent/);assert.equal(store.raw,before);
+ const backup=await repo.backup();await repo.erase(pass);assert.equal(store.raw,null);assert.equal(repo.unlocked,false);
+ await repo.restore(backup,pass);await repo.unlock(pass);assert.equal(repo.current().profile.name,"Latest");
+});
