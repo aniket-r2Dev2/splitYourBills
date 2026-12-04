@@ -1,27 +1,37 @@
-# Product roadmap
+# Splitlume roadmap
 
-> **Status:** Planning baseline as of 2026-12-04. This roadmap describes desired product capabilities, not a claim that the current app is release-ready. Use this document and the linked GitHub issues as the source of truth; revisit status after every merged feature.
+> Planning baseline: 2026-12-04. Splitlume is the proposed new identity for the existing project. No milestone is complete until its acceptance criteria and exact-head checks pass.
 
-## Product goal
+## Product direction
 
-Build a fast, reliable, privacy-conscious shared-expense tracker for friends, roommates, families, and trips. The core experience should remain **ad-free and without arbitrary daily expense-entry limits**, subject to sustainable operating costs. Prioritize correctness, transparent balances, and useful free functionality. Use an original product experience and respect third-party intellectual property.
+Split expenses. Keep life simple. Build an original, local-first, privacy-conscious expense tracker for friends, roommates, families and trips. No required account server, paid API, ads, or arbitrary daily expense cap. Prefer free/open-source dependencies and static hosting; optional paid services must never be necessary for core use. Preserve the legacy implementation until a tested migration/export path exists.
 
-## How to read the audit
+## Architecture decision
 
-- **Code present:** Source code exists, but runtime behavior has **not** been independently validated in a real multi-user environment.
-- **Partial:** A database model, API, or UI exists, but the feature is incomplete, unwired, or has correctness/security gaps.
-- **Not implemented:** No usable end-to-end feature was found on the current default branch.
-- Status is based on an inspection of `main` at `fe16d5e`; update after implementation and verification, not merely after an issue closes.
+- Web: React, TypeScript and Vite, responsive installable PWA with static assets and offline app shell. Mobile: retain React Native/Expo, sharing domain types, pure calculation engine, validation and design tokens.
+- Storage boundary: asynchronous repository interface, versioned IndexedDB for web and SQLite for native; transactional writes, migrations, schema validation, and unique operation IDs. Never use localStorage for secrets or financial records.
+- Vault: local profile ID and display name; explicit passphrase-based lock/unlock, authenticated encryption using vetted platform crypto (AES-GCM with unique nonces, versioned KDF parameters and random salt; calibrated PBKDF2 or audited Argon2id). Keep decrypted keys in memory while unlocked; native keys protected by platform keystore via SecureStore, optional biometric access. No plaintext passwords, passphrase logs, key exports or homegrown cryptography. Document browser XSS, device compromise and storage eviction limits. Local profile is not remotely authenticated identity.
+- Privacy: no required Supabase connection, telemetry, tracking, third-party runtime fonts or remote expense storage. Request persistent browser storage where available; expose quota errors, explicit deletion and backup reminders. CSP, dependency reviews and safe rendering are required. Encryption does not protect an unlocked compromised origin.
+- Collaboration: no silent cloud sync. Start with participant IDs and explicit encrypted group snapshots, then authenticated operation bundles with deduplication, conflict handling and explicit trust/recipient checks. A file/link handoff does not imply a shared live account. Optional peer-to-peer sync needs a separate design covering identity, key distribution, revocation, offline conflicts and signaling/relay costs. Never promise automatic cross-device access before validated.
+- Ledger: integer minor units, currency-specific precision, exact allocations, balanced journal, settlement inclusion, atomic edits and reversible history. Keep conversion rates explicit and local/manual by default.
+- Deployment: target https://splitlume.heyaniket.com via Cloudflare Pages static deployment. Custom DNS/TLS and deployment permissions must be verified; no production deployment before checks and smoke tests.
+- Legacy migration: document existing schema and defects, preserve source and user exports, validate imported records, reconcile totals, report rejected records, and never delete the old database or credentials without explicit migration verification.
 
-## Feature inventory and parity goals
+## Brand and design
+
+Name: **Splitlume**. Meaning: split + light/clarity. Preliminary public name search found no obvious exact app match; trademark clearance and repository slug availability remain release checks. Target repository slug: splitlume. Tagline: Split expenses. Keep life simple.
+
+Use a minimal geometric split mark, wordmark, favicon, PWA icons and native icon variants; use original artwork. Forest #173F35, mint #B5E4C5, ivory #FAFAF9, ink #111816; semantic tokens with tested contrast. Prefer system typography or self-hosted licensed Manrope. System light/dark default with accessible optional override, persisted preferences, reduced motion, visible focus, text scaling, keyboard navigation. Desktop sidebar and mobile bottom navigation: Overview, Groups, Activity, Settings; primary add-expense action. Avoid unnecessary chrome and animation.
+
+## Feature inventory
 
 | Area | Capability | Current status | Target |
 | --- | --- | --- | --- |
-| Account | Email/password registration, login, logout | Code present | Maintain, integration-test |
-| Account | Password recovery, profile editing, account/data deletion | Not implemented | P2/P4 |
-| Account | Cross-device cloud data access | Partial (Supabase backend) | P0/P3 |
+| Account | Local profile, encrypted vault unlock and lock | Legacy server authentication only | P0 |
+| Account | Profile editing, local reset, recovery from backup, data deletion | Not implemented | P0/P1 |
+| Account | User-controlled encrypted cross-device data transfer | Not implemented | P1/P3 |
 | Groups | Create and view multiple groups | Code present | P0 validation |
-| Groups | Invite/join by email or link, pending invites | Not implemented | P1 |
+| Groups | Portable group invitations and participant identity | Not implemented | P1/P3 |
 | Groups | Add/remove members, safe exits, member placeholders | Partial (API only) | P1 |
 | Groups | Rename, archive, delete, configure groups | Not implemented | P1 |
 | Friends | One-to-one expenses, friend balance and activity | Not implemented | P1 |
@@ -45,16 +55,16 @@ Build a fast, reliable, privacy-conscious shared-expense tracker for friends, ro
 | Currencies | Per-expense currencies / currency metadata | Not implemented | P2 |
 | Currencies | FX conversion, rate provenance, historical rates | Not implemented | P2 |
 | Currencies | Currency-aware settlements and reporting | Not implemented | P2 |
-| Collaboration | Push/email notifications and payment reminders | Not implemented | P2 |
+| Collaboration | Local reminders; optional consented remote notifications | Not implemented | P2/P4 |
 | Collaboration | Share balance summaries and exports | Not implemented | P2 |
 | Reports | Spending totals, charts, trends, budgets | Not implemented | P2/P3 |
-| Data | Spreadsheet/CSV export and account backup | Not implemented | P2 |
+| Data | Encrypted backup/restore, versioned JSON and CSV export | Not implemented | P0/P2 |
 | Receipts | Attach receipt images | Not implemented | P3 |
 | Receipts | Scan receipts and correct detected items | Not implemented | P3 |
 | Receipts | Item-level assignment; tax, tip, discounts | Not implemented | P3 |
 | Personalization | Saved default split proportions | Not implemented | P3 |
 | Offline | Offline expense capture, queue and conflict-safe sync | Not implemented | P3 |
-| Platforms | Android and iOS via Expo, plus a web experience | Partial (Expo setup, no validated cross-platform parity) | P4 |
+| Platforms | Responsive installable web app and native clients | Partial (legacy Expo setup) | P0/P4 |
 | Platforms | Light/dark/system theme setting | Code present | Maintain, regression-test |
 | Platforms | Localization and accessibility | Not implemented | P4 |
 | Integrations | External payment handoffs and verification | Not implemented | P4 |
@@ -63,83 +73,50 @@ Build a fast, reliable, privacy-conscious shared-expense tracker for friends, ro
 
 The inventory covers the core, collaboration, convenience, and advanced feature families. Specific provider integrations may be geographically restricted, require compliance reviews, or depend on external APIs and pricing; they are **not** launch prerequisites for the free expense tracker.
 
-## P0 - Reliability and shipping foundation
+## P0 — Foundation and local-first web MVP (blocker)
 
-**Tracker:** [#13](https://github.com/aniket-r2Dev2/splitYourBills/issues/13) | **Priority:** Blocker | **Status:** Planned
+Tracker: #13. Deliver small PRs in this order:
+- M0: brand documentation and original SVG logo; rename package/display identity and GitHub repository when authorized tooling permits; preserve existing native identifiers until migration compatibility is assessed. Add CI for new workspace and progressively enforce all checks.
+- M1: shared pure ledger and deterministic splits, exact rounding, multiple payers, recorded full/partial settlements, edits/deletes and undo. Add real unit/property-style regression tests for conservation, duplicate IDs and malformed input.
+- M2: encrypted local vault, profile creation, lock/unlock, auto-lock, recovery guidance, IndexedDB migrations and atomic transactions. Native adapter contract and prototype; no network auth needed. Encrypted backup/restore with version validation, wrong-password/tamper rejection, transactional import and explicit overwrite confirmation. CSV export warns about plaintext.
+- M3: responsive web shell and core flows: dashboard, groups, participants, expenses, detail, edit/delete, settle, settings, system theme, offline shell. Replace legacy placeholder flows in new implementation; retain legacy code until verified migration.
+- M4: deployment readiness: static build, preview, CSP/security headers, HTTPS, custom domain, rollback and post-deploy smoke checks. No analytics by default.
 
-1. Align SQL schemas and API contracts. In particular, `supabase/schema.sql` defines `settlements`, but `src/api/settlements.ts` and `src/api/debtSimplification.ts` use `settlement_transactions`. Decide on one canonical table and migrate data safely.
-2. Include settlements in net balance computation. Make partial payments, edits and repeats idempotent; reconcile group totals exactly in integer minor units.
-3. Wire `EditExpenseModal` and deletion into `GroupDetailScreen`; replace placeholder alerts. Add real undo/restore only with a documented schema and retention policy.
-4. Fix equal split rounding (10.00 divided by three must allocate 3.34 + 3.33 + 3.33), invalid dates, stale-member validation, and atomic expense/payer/split writes.
-5. Tighten RLS; `supabase/schema.sql` currently permits **any authenticated user** to read `group_members`. Add same-group authorization checks, multi-user negative tests, and proper migration ordering.
-6. Add real `test`, `lint`, `typecheck` and CI commands. Existing `src/__tests__` files are not enough without a configured runner and meaningful assertions. Test Android/iOS/web build surfaces as supported.
-7. Fix README overclaims, stale source tree, and ambiguous duplicate `splitBills/` config only after confirming intended build structure.
+Acceptance: clean install, lint, typecheck, unit tests, dependency/security audit and production build pass; Playwright tests cover create profile, lock, reload persistence, add/edit/delete expense, partial/full settlement, offline reload and backup restore. No financial records or credentials transmitted during ordinary use. Verify keyboard and screen-reader basics, WCAG 2.2 AA contrast, mobile 320/375/390px, tablet 768px, desktop 1440px, no horizontal overflow. Production deployment only after exact-head checks pass and DNS/TLS is verified.
 
-**Exit criteria:** Clean install, deterministic CI, zero unauthorized cross-group reads/writes, no unbalanced expenses or duplicate settlement application, and a documented real two-account smoke test.
+## P1 — Complete core collaboration
 
-## P1 - All core collaboration and splitting methods
+Tracker: #14. Local participants, friends and one-to-one balances; group rename/archive/delete and safe member departure; multiple payers, exact/equal/percent/share/adjustment splits, refunds, simplification toggle, global balances. Portable encrypted group invitations/snapshots and explicit import previews with participant mapping. No centralized login required.
 
-**Tracker:** [#14](https://github.com/aniket-r2Dev2/splitYourBills/issues/14) | **Status:** Planned
+Acceptance: independent browser profiles exchange a group snapshot, see identical ledger totals after import, and reject duplicates, malformed data and unauthorized replacement; all split modes conserve minor units.
 
-- Group invite/join by email and link; pending and unregistered members; create/manage/remove members; group rename/archive/delete and safe member departure.
-- Friends and non-group two-person expense flows, global balances, group-specific debt simplification control.
-- Exact, equal, percentage, share and adjustment splitting; supports multiple payers, selected participants, family shares, zero allocation where valid, and reimbursements.
-- Show a clear calculation preview before saving, including how rounding was distributed.
+## P2 — Daily-use productivity
 
-**Exit criteria:** Two invited accounts can share a group, enter expenses in every split mode, and settle correctly. No split differs from total by even one minor currency unit.
+Tracker: #15. Categories, notes, search, filters, sorting, activity, comments, audit history; recurring expenses with idempotent generation and timezone handling; local reminders with permission and platform limitations; per-currency balances and manual/imported FX rates with date/source; CSV and versioned JSON data portability, summaries, saved quick-add preferences.
 
-## P2 - Daily-use parity and transparency
+Acceptance: repeated launches never duplicate recurring charges, rates and currency units remain explicit, exports reconcile to ledger, reminders require consent, no mandatory external services.
 
-**Tracker:** [#15](https://github.com/aniket-r2Dev2/splitYourBills/issues/15) | **Status:** Planned
+## P3 — Advanced receipts, analytics and collaboration
 
-- Recurring expenses (monthly rent/utilities), edits that affect future occurrences only, cancellation, idempotency, timezones.
-- Expense categories, notes, quick-add defaults, searchable and filterable timeline; recent activity, comments, edit history.
-- Push/email notifications, per-user preferences, due reminders and non-intrusive digest choices.
-- Transaction currency selection, broad ISO-4217 currency support, stored conversion rates, amount formatting, currency-specific netting and safe conversions.
-- CSV exports, backup/import compatibility plan, data portability, simple spending summaries, and global owed/owing overview.
+Tracker: #16. Local receipt attachments with limits and cleanup, optional on-device OCR and manual correction, itemization/tax/tip/discount allocation, spending charts/budgets, saved splits. Authenticated encrypted operation exchange with deterministic conflict rules, tamper detection, replay prevention, and explicit sync status. Optional peer-to-peer transport only after threat model and cost review.
 
-**Exit criteria:** A recurring item is never generated twice, conversions display the applied rate and timestamp, and every export and notification is authorization-scoped.
+Acceptance: exact receipt reconciliation, bounded attachment storage, no unintended upload, duplicate or conflicting operations handled predictably, no loss after offline/reconnect tests.
 
-## P3 - Advanced expense intelligence and offline reliability
+## P4 — Native parity, integrations and release
 
-**Tracker:** [#16](https://github.com/aniket-r2Dev2/splitYourBills/issues/16) | **Status:** Planned
+Tracker: #17. Native encrypted SQLite adapter and SecureStore key protection, device-local unlock, migration/backup interoperability, Android/iOS parity, localization, accessibility, optional UPI/payment handoffs and consent-based regional import. External transfer never marked paid without explicit recording or verified confirmation; no mandatory paid banking integration.
 
-- Receipt uploads with secure storage and lifecycle policy; optional OCR with manual correction.
-- Itemization per person including shared items, taxes, tips, service charges, discounts and refunds with precise rounding.
-- Charts, expense categories, spending trends, budgets and saved default split configurations.
-- Offline-first drafts, queued mutations, retry/backoff, sync status, conflict management and real-time updates.
+Acceptance: native build and device smoke tests, platform-specific security and accessibility tests, web/mobile backup round trip, documented app store fees/constraints, verified deployment and rollback.
 
-**Exit criteria:** Correct totals to the smallest currency unit, no leaked receipts, no lost edits or duplicate expense creation after reconnecting.
+## CI/CD and merge policy
 
-## P4 - Broad platform support and regional integrations
+- Pull requests: reproducible npm ci, lint, typecheck, unit/integration tests, coverage for shared ledger/security critical code, dependency audit and secret scanning, production build, Playwright Chromium plus Firefox/WebKit for release, accessibility automated checks and manual keyboard/screen reader testing. Add native build and device smoke gates as native workspace becomes supported. Do not use placeholder assertions or suppress failures.
+- Performance: target initial web JS <= 200 KiB gzip excluding optional lazy-loaded OCR; Lighthouse mobile performance >= 90 and accessibility >= 95 on controlled CI runs, investigate regressions; field CWV targets LCP <= 2.5s, INP <= 200ms, CLS <= 0.1 when measurable. Test large ledger (10,000 expenses), storage failures and low-memory scenarios.
+- Security: dependency review, npm audit high/critical blocking or documented reviewed exception, secret scanning, CSP validation, malformed import and XSS tests, vault lock/tamper tests, no plaintext sensitive persistence. Minimize permissions; pin Actions to reviewed revisions before production deployment.
+- Deployment: preview only for PRs; production deployment from protected main following passing checks; least-privilege Cloudflare token stored as GitHub secret if using Actions, or gated Pages integration. Verify exact revision, HTTPS, offline asset cache update and rollback. Never put credentials into client bundle.
+- Merge only after all applicable checks are green for the exact current PR head, reviewed diffs and acceptance evidence. No bypass when checks are missing or queued. Record manual validation limitations; do not mark unfinished capabilities done.
+- Keep competitor branding out of tracked files, issue/PR text and new commit messages. Preserve historical commits unless separately authorized to rewrite history.
 
-**Tracker:** [#17](https://github.com/aniket-r2Dev2/splitYourBills/issues/17) | **Status:** Planned
+## Next increment
 
-- Responsive web, iOS and Android feature consistency; accessible controls, screen reader labels, input handling, localization.
-- Payment initiation links or integrations where available, including UPI handoff options for India. Never mark an external transfer as paid based only on opening a payment app.
-- Optional consented bank/card transaction import with review, deduplication and deletion controls. Gate by availability and regulatory requirements.
-- Account management, data export/deletion, security and performance monitoring, deployment pipelines and store release checks.
-
-**Exit criteria:** Supported clients work in production smoke tests, personal data can be exported/deleted, and external integrations operate only with explicit consent and verified state.
-
-## Engineering rules for each feature PR
-
-1. Link the relevant epic and define observable acceptance criteria; split large work into reviewable child PRs.
-2. Add database migrations and RLS tests **before** shipping client code that needs a changed schema.
-3. Keep calculations deterministic in integer minor units; never infer a completed settlement without confirmed persistence.
-4. Verify access using two real test accounts in different groups; cover denial paths as well as success paths.
-5. Provide unit tests, meaningful assertions, E2E/manual smoke steps, screenshots for UI work, and exact-head CI results.
-6. Only merge when CI passes, migrations are reversible or documented, and the feature is demonstrated working end to end.
-7. Keep feature/docs branding original; do not copy source code, assets, screenshots or protected design elements from other products.
-
-## Suggested implementation order
-
-1. **Next:** Settlement schema/ledger integrity and verified balance recalculation.
-2. Then: Expense edit/delete integration and deterministic equal-split rounding.
-3. Then: CI/test tooling and multi-account authorization regression tests.
-4. Then: Group invitation and member-management flows.
-5. Then: Percentage/share splitting and one-to-one balances.
-6. Then: Recurring expenses, search/notifications and currency support.
-7. Finally: Receipts, analytics, offline sync, integrations and platform polish.
-
-Review this sequence as soon as P0 uncovers production-blocking defects; correctness and security take precedence over feature breadth.
+Establish runnable CI and shared ledger foundation; then local vault and web shell. Brand assets/documentation are the first reviewable increment, not a claim of completed app migration.
