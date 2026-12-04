@@ -28,7 +28,7 @@ Use a minimal geometric split mark, wordmark, favicon, PWA icons and native icon
 | Area | Capability | Current status | Target |
 | --- | --- | --- | --- |
 | Account | Local profile, encrypted vault unlock and lock | Local web profile, lock/unlock implemented; legacy native authentication remains | P0 |
-| Account | Profile editing, local reset, recovery from backup, data deletion | Not implemented | P0/P1 |
+| Account | Profile editing, local reset, recovery from backup, data deletion | Web implemented; native pending | P0/P1 |
 | Account | User-controlled encrypted cross-device data transfer | Not implemented | P1/P3 |
 | Groups | Create and view multiple groups | Code present | P0 validation |
 | Groups | Portable group invitations and participant identity | Not implemented | P1/P3 |
@@ -58,7 +58,7 @@ Use a minimal geometric split mark, wordmark, favicon, PWA icons and native icon
 | Collaboration | Local reminders; optional consented remote notifications | Not implemented | P2/P4 |
 | Collaboration | Share balance summaries and exports | Not implemented | P2 |
 | Reports | Spending totals, charts, trends, budgets | Not implemented | P2/P3 |
-| Data | Encrypted backup/restore, versioned JSON and CSV export | Vault backup/restore foundation; app integration and CSV pending | P0/P2 |
+| Data | Encrypted backup/restore, versioned JSON and CSV export | Web encrypted backup/restore and JSON/CSV exports; native pending | P0/P2 |
 | Receipts | Attach receipt images | Not implemented | P3 |
 | Receipts | Scan receipts and correct detected items | Not implemented | P3 |
 | Receipts | Item-level assignment; tax, tip, discounts | Not implemented | P3 |
@@ -119,4 +119,4 @@ Acceptance: native build and device smoke tests, platform-specific security and 
 
 ## Next increment
 
-The shared single-currency ledger package now has deterministic splits, multiple payers, settlement-inclusive balances, greedy simplification, snapshot edit/delete helpers and dedicated CI. This is an isolated foundation; the legacy app is not wired to it. The encrypted vault foundation adds Web Crypto encryption, passphrase unlock, atomic IndexedDB compare-and-swap and authenticated backup/restore. The local-data package integrates versioned profiles, groups and validated single-currency ledgers with the encrypted vault, bounded durable undo and idle locking. Browser CI exercises IndexedDB reload, stale writes and backup restore. The initial responsive web shell integrates local onboarding, lock/unlock, group creation, balance summaries, activity, backup download and undo. It uses the existing locked TypeScript compiler with browser DOM APIs; React/Vite migration remains pending. The web app now includes participant creation and safe removal, INR expense creation/edit/delete with equal or exact splits and multiple payers, individual balances, settlement recording and suggested repayments. Next: backup restore UI, export, offline app shell, cross-browser accessibility and production deployment gates. Full application migration remains pending.
+The shared single-currency ledger package now has deterministic splits, multiple payers, settlement-inclusive balances, greedy simplification, snapshot edit/delete helpers and dedicated CI. This is an isolated foundation; the legacy app is not wired to it. The encrypted vault foundation adds Web Crypto encryption, passphrase unlock, atomic IndexedDB compare-and-swap and authenticated backup/restore. The local-data package integrates versioned profiles, groups and validated single-currency ledgers with the encrypted vault, bounded durable undo and idle locking. Browser CI exercises IndexedDB reload, stale writes and backup restore. The initial responsive web shell integrates local onboarding, lock/unlock, group creation, balance summaries, activity, backup download and undo. It uses the existing locked TypeScript compiler with browser DOM APIs; React/Vite migration remains pending. The web app now includes participant creation and safe removal, INR expense creation/edit/delete with equal or exact splits and multiple payers, individual balances, settlement recording and suggested repayments. Web settings and onboarding now offer encrypted backup recovery, explicit overwrite confirmation, plaintext JSON/CSV export, profile rename, authenticated local deletion and optional persistent browser storage. Next: offline PWA app shell, cross-browser accessibility and production deployment gates. Full application migration remains pending.
