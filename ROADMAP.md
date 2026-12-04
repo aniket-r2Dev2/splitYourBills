@@ -27,31 +27,31 @@ Use a minimal geometric split mark, wordmark, favicon, PWA icons and native icon
 
 | Area | Capability | Current status | Target |
 | --- | --- | --- | --- |
-| Account | Local profile, encrypted vault unlock and lock | Legacy server authentication; local vault foundation implemented, profile UI pending | P0 |
+| Account | Local profile, encrypted vault unlock and lock | Local web profile, lock/unlock implemented; legacy native authentication remains | P0 |
 | Account | Profile editing, local reset, recovery from backup, data deletion | Not implemented | P0/P1 |
 | Account | User-controlled encrypted cross-device data transfer | Not implemented | P1/P3 |
 | Groups | Create and view multiple groups | Code present | P0 validation |
 | Groups | Portable group invitations and participant identity | Not implemented | P1/P3 |
-| Groups | Add/remove members, safe exits, member placeholders | Partial (API only) | P1 |
+| Groups | Add/remove members, safe exits, member placeholders | Web participant management; invitations and safe exit pending | P1 |
 | Groups | Rename, archive, delete, configure groups | Not implemented | P1 |
 | Friends | One-to-one expenses, friend balance and activity | Not implemented | P1 |
 | Expenses | Create expense, choose date/participants, view detail | Code present | P0 validation |
 | Expenses | Multiple payers | Code present | P0 validation |
-| Expenses | Equal splits | Partial (rounding edge case) | P0 |
+| Expenses | Equal splits | Web equal splits reconcile exact minor units | P0 |
 | Expenses | Exact custom amount splits | Code present | P0 validation |
 | Expenses | Percentages, shares, adjustment splits | Not implemented | P1 |
 | Expenses | Refunds / reimbursement allocations | Not implemented | P1 |
-| Expenses | Edit and delete in live UI | Partial (API/modal exists; live UI says Coming Soon) | P0 |
-| Expenses | Undo / restore deletion | Not implemented | P0 |
+| Expenses | Edit and delete in live UI | Web edit/delete and undo; legacy native incomplete | P0 |
+| Expenses | Undo / restore deletion | Encrypted web undo snapshots | P0 |
 | Expenses | Categories and notes | Partial (category database field) | P2 |
 | Expenses | Comments, activity history, audit trail | Not implemented | P2 |
 | Expenses | Search, sort, filters | Not implemented | P2 |
 | Expenses | Recurring expenses and scheduled reminders | Not implemented | P2 |
 | Expenses | Unlimited daily entries | No application cap found | Preserve |
-| Balances | Group balances and debt simplification | Partial (does not reconcile recorded settlements) | P0 |
-| Balances | Record external settlement, partial settlement and history | Partial (code/schema mismatch) | P0 |
+| Balances | Group balances and debt simplification | Web ledger includes recorded settlements | P0 |
+| Balances | Record external settlement, partial settlement and history | Web settlement recording and history; legacy native incomplete | P0 |
 | Balances | Toggle debt simplification for a group | Not implemented | P1 |
-| Balances | Global amount owed and owing | Not implemented | P1 |
+| Balances | Global amount owed and owing | Web per-currency dashboard | P1 |
 | Currencies | Per-expense currencies / currency metadata | Not implemented | P2 |
 | Currencies | FX conversion, rate provenance, historical rates | Not implemented | P2 |
 | Currencies | Currency-aware settlements and reporting | Not implemented | P2 |
@@ -119,4 +119,4 @@ Acceptance: native build and device smoke tests, platform-specific security and 
 
 ## Next increment
 
-The shared single-currency ledger package now has deterministic splits, multiple payers, settlement-inclusive balances, greedy simplification, snapshot edit/delete helpers and dedicated CI. This is an isolated foundation; the legacy app is not wired to it. The encrypted vault foundation adds Web Crypto encryption, passphrase unlock, atomic IndexedDB compare-and-swap and authenticated backup/restore. The local-data package integrates versioned profiles, groups and validated single-currency ledgers with the encrypted vault, bounded durable undo and idle locking. Browser CI exercises IndexedDB reload, stale writes and backup restore. The initial responsive web shell integrates local onboarding, lock/unlock, group creation, balance summaries, activity, backup download and undo. It uses the existing locked TypeScript compiler with browser DOM APIs; React/Vite migration remains pending. Next: participant management, expense and settlement forms, backup restore UI, offline app shell and production deployment gates. Full application migration remains pending.
+The shared single-currency ledger package now has deterministic splits, multiple payers, settlement-inclusive balances, greedy simplification, snapshot edit/delete helpers and dedicated CI. This is an isolated foundation; the legacy app is not wired to it. The encrypted vault foundation adds Web Crypto encryption, passphrase unlock, atomic IndexedDB compare-and-swap and authenticated backup/restore. The local-data package integrates versioned profiles, groups and validated single-currency ledgers with the encrypted vault, bounded durable undo and idle locking. Browser CI exercises IndexedDB reload, stale writes and backup restore. The initial responsive web shell integrates local onboarding, lock/unlock, group creation, balance summaries, activity, backup download and undo. It uses the existing locked TypeScript compiler with browser DOM APIs; React/Vite migration remains pending. The web app now includes participant creation and safe removal, INR expense creation/edit/delete with equal or exact splits and multiple payers, individual balances, settlement recording and suggested repayments. Next: backup restore UI, export, offline app shell, cross-browser accessibility and production deployment gates. Full application migration remains pending.
