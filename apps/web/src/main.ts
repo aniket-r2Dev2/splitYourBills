@@ -21,7 +21,7 @@ function errorBox(){const n=el("p",message,"error");n.setAttribute("role","alert
 async function run(action:()=>Promise<void>,failure="Operation failed. Please try again."){
  if(busy)return;busy=true;message="";root.querySelectorAll("button,input").forEach(n=>{(n as HTMLButtonElement|HTMLInputElement).disabled=true});
  try{await action()}catch{message=failure}
- finally{busy=false;render()}
+ finally{busy=false;try{exists=(await store.read())!==null}catch{/* keep last known state */}render()}
 }
 function auth(){
  const main=el("main","","auth");main.id="main";main.tabIndex=-1;
@@ -40,6 +40,7 @@ function totals(s:Snapshot){
 }
 function format(n:bigint,currency:string){
  // Exact minor units; group currency exponent registry is not implemented yet.
+ if(currency==="INR"){const magnitude=n<0n?-n:n;return (n<0n?"−":"")+"₹"+(magnitude/100n).toLocaleString("en-IN")+"."+String(magnitude%100n).padStart(2,"0")}
  return currency+" "+n.toLocaleString()+" minor units";
 }
 function dashboard(s:Snapshot,main:HTMLElement){
