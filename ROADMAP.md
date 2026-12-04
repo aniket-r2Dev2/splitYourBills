@@ -69,7 +69,7 @@ Use a minimal geometric split mark, wordmark, favicon, PWA icons and native icon
 | Platforms | Localization and accessibility | Not implemented | P4 |
 | Integrations | External payment handoffs and verification | Not implemented | P4 |
 | Integrations | Consented card/bank transaction import | Not implemented | P4 |
-| Quality | Automated CI, executable unit/integration tests, release gates | Partial (test-looking files, no test script or CI runs) | P0 |
+| Quality | Automated CI, executable unit/integration tests, release gates | Partial (documentation and shared ledger CI; app runtime checks pending) | P0 |
 
 The inventory covers the core, collaboration, convenience, and advanced feature families. Specific provider integrations may be geographically restricted, require compliance reviews, or depend on external APIs and pricing; they are **not** launch prerequisites for the free expense tracker.
 
@@ -119,4 +119,4 @@ Acceptance: native build and device smoke tests, platform-specific security and 
 
 ## Next increment
 
-Establish runnable CI and shared ledger foundation; then local vault and web shell. Brand assets/documentation are the first reviewable increment, not a claim of completed app migration.
+The shared single-currency ledger package now has deterministic splits, multiple payers, settlement-inclusive balances, greedy simplification, snapshot edit/delete helpers and dedicated CI. This is an isolated foundation; the legacy app is not wired to it. Next: encrypted local vault and durable atomic writes/undo, then the responsive web shell. Full application migration remains pending.
