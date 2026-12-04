@@ -1,0 +1,20 @@
+{
+  "compilerOptions": {
+    "target": "ES2022",
+    "module": "ES2022",
+    "moduleResolution": "Bundler",
+    "strict": true,
+    "noUncheckedIndexedAccess": true,
+    "exactOptionalPropertyTypes": true,
+    "rootDir": "../..",
+    "outDir": "dist/modules",
+    "noEmitOnError": true,
+    "skipLibCheck": true
+  },
+  "include": [
+    "src/**/*.ts",
+    "../../packages/local-data/src/**/*.ts",
+    "../../packages/vault/src/**/*.ts",
+    "../../packages/ledger/src/**/*.ts"
+  ]
+}
