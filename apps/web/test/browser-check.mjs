@@ -34,6 +34,9 @@ try{
  const byLabel=(text,value)=>ev("Array.from(document.querySelectorAll('label')).find(l=>l.firstChild?.textContent==="+JSON.stringify(text)+").querySelector('input').value="+JSON.stringify(value));
  const has=text=>"document.body.textContent.includes("+JSON.stringify(text)+")";
  await byLabel("Participant name","Alex");await click("Add participant");await until(has("Include Alex"));
+ await byLabel("Description","Invalid expense");await byLabel("Total amount (₹)","100.01");
+ await byLabel("Paid by Browser profile","90.00");await click("Add expense");await until(has("Could not save."));
+ assert.equal(await ev("document.querySelectorAll('.entry').length"),0);
  await byLabel("Description","Dinner");await byLabel("Total amount (₹)","100.01");
  await byLabel("Paid by Browser profile","100.01");
  await click("Add expense");await until(has("Alex pays Browser profile: ₹"));
@@ -44,6 +47,10 @@ try{
  await click("Save expense");await until(has("Alex pays Browser profile: ₹10.00"));
  await byLabel("Settlement amount (₹)","4.00");await click("Record settlement");await until(has("Alex pays Browser profile: ₹6.00"));
  await byLabel("Settlement amount (₹)","6.00");await click("Record settlement");await until(has("Everyone is settled up."));
+ for(const width of [320,390,1440]){
+  await cmd("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false});
+  assert.ok(await ev("document.documentElement.scrollWidth<=innerWidth"),"Expense form overflow at "+width);
+ }
  await click("Back to groups");
  for(const width of [320,375,390,768,1440]){
   await cmd("Emulation.setDeviceMetricsOverride",{width,height:900,deviceScaleFactor:1,mobile:false});
