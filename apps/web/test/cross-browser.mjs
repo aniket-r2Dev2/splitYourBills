@@ -20,7 +20,8 @@ try{
  await fill("Description","Dinner");await fill("Total amount (₹)","100.00");await fill("Paid by Browser owner","100.00");await click("Add expense");await visible("Alex pays Browser owner: ₹50.00");
  for(const width of [320,390,768,1440]){
   await page.setViewportSize({width,height:900});
-  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Horizontal overflow at "+width);
+  const layout=await page.evaluate(()=>({width:innerWidth,scroll:document.documentElement.scrollWidth,overflow:[...document.querySelectorAll("main *")].filter(e=>e.getBoundingClientRect().right>innerWidth+1).map(e=>({tag:e.tagName,cls:e.className,width:e.getBoundingClientRect().width,right:e.getBoundingClientRect().right})).slice(0,15)}));
+  assert.ok(layout.scroll<=layout.width,"Horizontal overflow at "+width+": "+JSON.stringify(layout));
  }
  for(const colorScheme of ["light","dark"]){
   await page.emulateMedia({colorScheme});
