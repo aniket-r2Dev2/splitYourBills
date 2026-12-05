@@ -24,14 +24,20 @@ const byLabel=(text,value)=>ev("Array.from(document.querySelectorAll('label')).f
 const pass="a long browser test passphrase";
 try{
  await until(heading("Create your local profile"));
+ await cmd("Input.dispatchKeyEvent",{type:"keyDown",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
+ await cmd("Input.dispatchKeyEvent",{type:"keyUp",key:"Tab",code:"Tab",windowsVirtualKeyCode:9});
+ assert.equal(await ev("document.activeElement.textContent"),"Skip to content");
+ await cmd("Input.dispatchKeyEvent",{type:"keyDown",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
+ await cmd("Input.dispatchKeyEvent",{type:"keyUp",key:"Enter",code:"Enter",windowsVirtualKeyCode:13});
+ await until("document.activeElement.id==='main'");
  await fill('input[type=text]',"Browser profile");
  await byLabel("Passphrase",pass);
  await click("Create profile");await until(heading("Overview"));
- await click("Groups");await until(heading("Groups"));
+ await click("Groups");await until(heading("Groups"));assert.equal(await ev("document.activeElement.id"),"main");
  await fill('input[type=text]',"Weekend trip");await click("Create group");
  await until("document.querySelector('strong')?.textContent==='Weekend trip'");
 
- await click("Open group");
+ await click("Open group");assert.equal(await ev("document.activeElement.id"),"main");
  const has=text=>"document.body.textContent.includes("+JSON.stringify(text)+")";
  await byLabel("Participant name","Alex");await click("Add participant");await until(has("Include Alex"));
  await byLabel("Description","Invalid expense");await byLabel("Total amount (₹)","100.01");
@@ -41,7 +47,7 @@ try{
  await byLabel("Paid by Browser profile","100.01");
  await click("Add expense");await until(has("Alex pays Browser profile: ₹"));
  const initial=await ev("document.querySelector('.entry strong').textContent");assert.equal(initial,"Dinner");
- await click("Edit expense");await until(has("Save expense"));
+ await click("Edit expense");await until(has("Save expense"));assert.equal(await ev("document.activeElement.id"),"expense-description");
  await byLabel("Total amount (₹)","120.00");await byLabel("Paid by Browser profile","70.00");await byLabel("Paid by Alex","50.00");
  await byLabel("Share for Browser profile","60.00");await byLabel("Share for Alex","60.00");
  await click("Save expense");await until(has("Alex pays Browser profile: ₹10.00"));
@@ -64,7 +70,7 @@ try{
  await click("Lock vault");await until(heading("Welcome back"));
  assert.ok(await ev("!document.body.textContent.includes('Weekend trip')"));
  await byLabel("Passphrase","incorrect test passphrase");await click("Unlock");
- await until("document.querySelector('[role=alert]')?.textContent.includes('Cannot unlock')");
+ await until("document.querySelector('[role=alert]')?.textContent.includes('Cannot unlock')");assert.equal(await ev("document.activeElement.getAttribute('role')"),"alert");
  await byLabel("Passphrase",pass);await click("Unlock");await until(heading("Overview"));
  await click("Groups");await until("document.querySelector('strong')?.textContent==='Weekend trip'");
  await cmd("Page.reload");await until(heading("Welcome back"));
