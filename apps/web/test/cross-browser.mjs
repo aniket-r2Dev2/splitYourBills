@@ -28,12 +28,25 @@ try{
   assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()),colorScheme==="dark"?"#111816":"#fafaf9");
  }
  await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:30000});
- await context.setOffline(true);
+ // Stop the origin itself: WebKit's emulated offline navigation can fail before
+ // service-worker fetch dispatch. Verify the real outage independently.
+ const serverPid=Number(process.env.SPLITLUME_TEST_SERVER_PID);
+ assert.ok(Number.isSafeInteger(serverPid)&&serverPid>1,"Test server PID required");
+ process.kill(serverPid,"SIGTERM");
+ const deadline=Date.now()+5000;
+ let unreachable=false;
+ while(Date.now()<deadline){
+  try{await fetch(url+"?origin-probe="+Date.now(),{signal:AbortSignal.timeout(500)})}
+  catch{unreachable=true;break}
+  await new Promise(resolve=>setTimeout(resolve,100));
+ }
+ assert.ok(unreachable,"Origin must be unreachable during offline assertions");
+ console.log("Origin unreachable; testing cached reload in "+engine);
  await page.reload();await heading("Welcome back");await fill("Passphrase",pass);await click("Unlock");await heading("Overview");
  await click("Groups");await click("Open group: Offline trip");await visible("Alex pays Browser owner: ₹50.00");
  await fill("Settlement amount (₹)","50.00");await click("Record settlement");await visible("Everyone is settled up.");
  await page.reload();await heading("Welcome back");await fill("Passphrase",pass);await click("Unlock");await heading("Overview");
  await click("Groups");await click("Open group: Offline trip");await visible("Everyone is settled up.");
- await context.setOffline(false);
+
  console.log("PASS "+engine+": onboarding, expense, responsive themes, offline reload, settlement and persistence");
 }finally{await browser.close()}
