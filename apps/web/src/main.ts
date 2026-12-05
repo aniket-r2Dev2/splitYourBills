@@ -21,11 +21,13 @@ function button(text:string, action:()=>void, primary=false):HTMLButtonElement{
 }
 function brand(){const b=el("div","","brand");const img=el("img");img.src="./brand.svg";img.alt="";b.append(img,el("span","splitlume"));return b}
 function field(label:string,type:string,autocomplete:string){const l=el("label",label);const i=el("input");i.type=type;i.required=true;i.setAttribute("autocomplete",autocomplete);i.maxLength=type==="password"?1024:120;l.append(i);return {l,i}}
-function errorBox(){const n=el("p",message,"error");n.setAttribute("role","alert");return n}
+function errorBox(){const n=el("p",message,"error");n.setAttribute("role","alert");n.tabIndex=-1;return n}
+function focusMain(){document.querySelector<HTMLElement>("#main")?.focus()}
+function navigate(){render();focusMain()}
 async function run(action:()=>Promise<void>,failure="Operation failed. Please try again."){
- if(busy)return;busy=true;message="";root.querySelectorAll("button,input,select").forEach(n=>{(n as HTMLButtonElement|HTMLInputElement|HTMLSelectElement).disabled=true});
+ if(busy)return;busy=true;message="";root.setAttribute("aria-busy","true");root.querySelectorAll("button,input,select").forEach(n=>{(n as HTMLButtonElement|HTMLInputElement|HTMLSelectElement).disabled=true});
  try{await action()}catch{message=failure}
- finally{busy=false;try{exists=(await store.read())!==null}catch{/* keep last known state */}render()}
+ finally{busy=false;root.removeAttribute("aria-busy");try{exists=(await store.read())!==null}catch{/* keep last known state */}render();if(message)root.querySelector<HTMLElement>("[role=alert]")?.focus();else focusMain()}
 }
 function auth(){
  const main=el("main","","auth");main.id="main";main.tabIndex=-1;
@@ -58,7 +60,7 @@ function dashboard(s:Snapshot,main:HTMLElement){
 function groups(s:Snapshot,main:HTMLElement){
  const selected=s.groups.find(g=>g.id===selectedGroup);if(selected){groupDetail(selected,s,main);return}
  const list=el("section","","panel");list.append(el("h2","Your groups"));
- for(const g of s.groups){const row=el("div","","group");row.append(el("strong",g.name),el("span",g.people.length+" members · "+g.entries.length+" entries","muted"));row.append(button("Open group",()=>{selectedGroup=g.id;editing=null;message="";render()}));list.append(row)}
+ for(const g of s.groups){const row=el("div","","group");row.append(el("strong",g.name),el("span",g.people.length+" members · "+g.entries.length+" entries","muted"));const open=button("Open group",()=>{selectedGroup=g.id;editing=null;message="";navigate()});open.setAttribute("aria-label","Open group: "+g.name);row.append(open);list.append(row)}
  if(!s.groups.length)list.append(el("p","No groups yet.","muted"));
  const form=el("form","","form");const n=field("Group name","text","off");const submit=el("button","Create group","primary");submit.type="submit";form.append(n.l,submit);
  form.addEventListener("submit",e=>{e.preventDefault();const name=n.i.value.trim();void run(()=>repo.change(d=>{d.groups.push({id:crypto.randomUUID(),name,currency:"INR",people:[{...d.profile}],entries:[]})}),"Could not create group. Check its name or unlock again.")});
@@ -82,7 +84,7 @@ function submit(form:HTMLFormElement,label:string,action:()=>Promise<void>){
 function updateGroup(groupId:string,edit:(g:Group)=>void){return repo.change(d=>{const g=d.groups.find(g=>g.id===groupId);if(!g)throw Error("Group missing");edit(g)})}
 function groupDetail(g:Group,s:Snapshot,main:HTMLElement){
  const byName=(id:string)=>g.people.find(p=>p.id===id)?.name??"Unknown participant";
- main.append(button("Back to groups",()=>{selectedGroup=null;editing=null;render()}),el("h2",g.name));
+ main.append(button("Back to groups",()=>{selectedGroup=null;editing=null;navigate()}),el("h2",g.name));
  const current=balances(g.people.map(p=>p.id),g.entries);
  const members=el("section","","panel");members.append(el("h2","Participants"));
  for(const p of g.people){
@@ -96,7 +98,7 @@ function groupDetail(g:Group,s:Snapshot,main:HTMLElement){
  if(g.currency!=="INR"){main.append(el("p","Expense entry is currently available for INR groups only.","notice"));return}
  const edit=g.entries.find((e):e is Expense=>e.id===editing&&e.kind==="expense");
  const form=el("form","","panel");form.append(el("h2",edit?"Edit expense":"Add expense"));
- const desc=field("Description","text","off");desc.i.value=edit?.description??"";
+ const desc=field("Description","text","off");desc.i.id="expense-description";desc.i.value=edit?.description??"";
  const date=field("Expense date","date","off");const now=new Date();date.i.value=edit?.date??(now.getFullYear()+"-"+String(now.getMonth()+1).padStart(2,"0")+"-"+String(now.getDate()).padStart(2,"0"));
  const total=moneyInput("Total amount (₹)",edit?decimal(edit.amount):"");form.append(desc.l,date.l,total.l);
  const payerFields=g.people.map(p=>({p,...moneyInput("Paid by "+p.name,edit?decimal(edit.payers.find(a=>a.personId===p.id)?.amount??0):"")}));
@@ -121,7 +123,7 @@ function groupDetail(g:Group,s:Snapshot,main:HTMLElement){
   const entry:Expense={kind:"expense",id:edit?.id??crypto.randomUUID(),description:desc.i.value.trim(),date:date.i.value,amount,payers,shares};
   await updateGroup(g.id,d=>{d.entries=edit?replaceEntry(d.entries,entry):[...d.entries,entry]});editing=null;
  });
- if(edit)form.append(button("Cancel edit",()=>{editing=null;render()}));main.append(form);
+ if(edit)form.append(button("Cancel edit",()=>{editing=null;navigate()}));main.append(form);
  const transfers=el("section","","panel");transfers.append(el("h2","Suggested repayments"));
  const suggestions=simplify(current);
  if(!suggestions.length)transfers.append(el("p","Everyone is settled up.","muted"));
@@ -138,9 +140,9 @@ function groupDetail(g:Group,s:Snapshot,main:HTMLElement){
  if(!g.entries.length)entries.append(el("p","No entries yet.","muted"));
  for(const e of g.entries){
   const row=el("div","","entry");row.append(el("strong",e.kind==="expense"?(e.description??"Expense"):"Settlement"),el("p",format(BigInt(e.amount),g.currency)));
-  if(e.kind==="expense"){if(e.date)row.append(el("small",e.date));row.append(el("small","Paid: "+e.payers.map(a=>byName(a.personId)+" "+format(BigInt(a.amount),g.currency)).join(", ")),el("small","Shares: "+e.shares.map(a=>byName(a.personId)+" "+format(BigInt(a.amount),g.currency)).join(", ")));row.append(button("Edit expense",()=>{editing=e.id;render()}))}
+  if(e.kind==="expense"){if(e.date)row.append(el("small",e.date));row.append(el("small","Paid: "+e.payers.map(a=>byName(a.personId)+" "+format(BigInt(a.amount),g.currency)).join(", ")),el("small","Shares: "+e.shares.map(a=>byName(a.personId)+" "+format(BigInt(a.amount),g.currency)).join(", ")));const editButton=button("Edit expense",()=>{editing=e.id;render();document.querySelector<HTMLInputElement>("#expense-description")?.focus()});editButton.setAttribute("aria-label","Edit expense: "+(e.description??"Expense"));row.append(editButton)}
   else row.append(el("small",byName(e.from)+" paid "+byName(e.to)));
-  row.append(button("Delete entry",()=>{if(confirm("Delete this entry? You can undo the change in Settings."))void run(async()=>{await updateGroup(g.id,d=>{d.entries=removeEntry(d.entries,e.id)});editing=null})}));entries.append(row)
+  const remove=button("Delete entry",()=>{if(confirm("Delete this entry? You can undo the change in Settings."))void run(async()=>{await updateGroup(g.id,d=>{d.entries=removeEntry(d.entries,e.id)});editing=null})});remove.setAttribute("aria-label","Delete entry: "+(e.kind==="expense"?e.description??"Expense":"Settlement"));row.append(remove);entries.append(row)
  }main.append(entries);
 }
 
@@ -199,7 +201,7 @@ function render(){
  const nav=el("nav");nav.setAttribute("aria-label","Main navigation");
  for(const tab of tabs){const b=button(tab,()=>{page=tab;selectedGroup=null;editing=null;message="";render();document.querySelector<HTMLElement>("#main")?.focus()});if(page===tab)b.setAttribute("aria-current","page");nav.append(b)}
  aside.append(nav);
- const main=el("main");main.id="main";main.tabIndex=-1;const top=el("header","","top");top.append(el("h1",page),button("Lock vault",()=>{repo.lock();selectedGroup=null;editing=null;message="";render()}));main.append(top,errorBox());
+ const main=el("main");main.id="main";main.tabIndex=-1;const top=el("header","","top");top.append(el("h1",page),button("Lock vault",()=>{repo.lock();selectedGroup=null;editing=null;message="";navigate()}));main.append(top,errorBox());
  if(page==="Overview")dashboard(s,main);else if(page==="Groups")groups(s,main);else if(page==="Activity")activity(s,main);else settings(s,main);
  shell.append(aside,main);root.replaceChildren(shell);
 }
@@ -208,10 +210,10 @@ async function start(){
  store=await IndexedDbStore.connect();repo=new LocalRepository(store);exists=(await store.read())!==null;render();
  for(const event of ["pointerdown","keydown"])document.addEventListener(event,()=>repo.touch(),{passive:true});
  // Poll only the lock flag: reading a snapshot would extend idle time.
- setInterval(()=>{if(!repo.unlocked&&root.querySelector(".shell")&&!busy){message="Vault locked after inactivity.";render()}},250);
+ setInterval(()=>{if(!repo.unlocked&&root.querySelector(".shell")&&!busy){message="Vault locked after inactivity.";navigate()}},250);
  window.addEventListener("pagehide",()=>repo.lock());
  window.addEventListener("pageshow",e=>{if(e.persisted){repo.lock();render()}});
- }catch{const main=el("main");main.id="main";main.append(el("h1","Storage unavailable"),el("p","Use a supported browser on HTTPS or localhost with local storage enabled."));root.replaceChildren(main)}
+ }catch{const main=el("main");main.id="main";main.tabIndex=-1;main.append(el("h1","Storage unavailable"),el("p","Use a supported browser on HTTPS or localhost with local storage enabled."));root.replaceChildren(main)}
 }
 window.addEventListener("splitlume-pwa-status",()=>{const status=document.querySelector("#offline-status");if(status)status.textContent=pwaStatus()});
 void startPwa();
