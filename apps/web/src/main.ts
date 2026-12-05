@@ -2,6 +2,7 @@ import { LocalRepository, type Snapshot, type Group } from "../../../packages/lo
 import { IndexedDbStore } from "../../../packages/vault/src/index.js";
 import { balances, equalSplit, simplify, replaceEntry, removeEntry, type Expense, type Allocation } from "../../../packages/ledger/src/index.js";
 import { csvExport, jsonExport } from "./export.js";
+import { startPwa, pwaStatus, checkPwaUpdate } from "./pwa.js";
 const root=document.querySelector<HTMLDivElement>("#app")!;
 let store:IndexedDbStore;
 let repo:LocalRepository;
@@ -176,6 +177,7 @@ function settings(s:Snapshot,main:HTMLElement){
   data.append(button("Export "+name,()=>{if(confirm("Export unencrypted private financial data?"))void run(async()=>download("splitlume-export."+name.toLowerCase(),make(repo.current()),type))}));
  }
  data.append(restoreForm());
+ const offline=el("section","","panel");offline.append(el("h2","Offline access"));const status=el("p",pwaStatus(),"muted");status.id="offline-status";status.setAttribute("role","status");offline.append(status,el("p","After initial setup, your expenses remain available without internet. Install using your browser menu where supported. Updates activate after all app tabs close.","muted"),button("Check for app update",()=>void run(()=>checkPwaUpdate(),"Could not check for updates. Reconnect and try again.")));
  const privacy=el("section","","panel");privacy.append(el("h2","Privacy and device storage"),el("p","Browser storage can be cleared or evicted. Back up regularly. Persistent storage is subject to browser approval.","muted"));
  privacy.append(button("Request persistent storage",()=>void run(async()=>{
   if(!navigator.storage?.persist)throw Error("Unsupported");
@@ -188,7 +190,7 @@ function settings(s:Snapshot,main:HTMLElement){
  erase.addEventListener("submit",e=>{e.preventDefault();const pass=password.i.value;password.i.value="";const confirmed=phrase.i.value==="DELETE";void run(async()=>{
   if(!confirmed)throw Error("Confirmation required");await repo.erase(pass);exists=false;page="Overview";message="Local vault deleted.";
  },"Deletion failed. Check your passphrase and type DELETE exactly.")});
- privacy.append(erase);main.append(section,data,privacy);
+ privacy.append(erase);main.append(section,data,offline,privacy);
 }
 function render(){
  if(!repo.unlocked){selectedGroup=null;editing=null;auth();return}
@@ -211,4 +213,6 @@ async function start(){
  window.addEventListener("pageshow",e=>{if(e.persisted){repo.lock();render()}});
  }catch{const main=el("main");main.id="main";main.append(el("h1","Storage unavailable"),el("p","Use a supported browser on HTTPS or localhost with local storage enabled."));root.replaceChildren(main)}
 }
+window.addEventListener("splitlume-pwa-status",()=>{const status=document.querySelector("#offline-status");if(status)status.textContent=pwaStatus()});
+void startPwa();
 void start();
