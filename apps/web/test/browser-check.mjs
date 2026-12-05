@@ -132,6 +132,54 @@ try{
  await byLabel("Passphrase",pass);await click("Unlock");await until(heading("Overview"));
  await click("Groups");await click("Open group");await until(has("Everyone is settled up."));
  await cmd("Network.emulateNetworkConditions",{offline:false,latency:0,downloadThroughput:-1,uploadThroughput:-1});
+
+ // A real response must enforce CSP; DOM insertion of inline script must fail.
+ const headers=await fetch("http://127.0.0.1:8765/index.html").then(r=>r.headers);
+ assert.match(headers.get("content-security-policy"),/default-src 'none'/);
+ assert.equal(headers.get("x-frame-options"),"DENY");
+ assert.equal(await fetch("http://127.0.0.1:8765/sw.js").then(r=>r.headers.get("cache-control")),"no-store");
+ await ev("window.inlineExecuted=false;const s=document.createElement('script');s.textContent='window.inlineExecuted=true';document.body.append(s);s.remove()");
+ assert.equal(await ev("window.inlineExecuted"),false);
+ // Simulate an incomplete deployment: a new worker declares a mismatched digest.
+ const {readFile,writeFile}=await import("node:fs/promises");
+ const originalWorker=await readFile("dist/sw.js","utf8");
+ const originalCss=await readFile("dist/style.css","utf8");
+ const originalRelease=JSON.parse(originalWorker.match(/^const RELEASE=(.+);$/m)[1]);
+ const originalCache="splitlume-shell:/:"+originalRelease;
+ const candidate=originalWorker.replace(/^const RELEASE=.+;$/m,'const RELEASE="ci-update-candidate";');
+ async function registrationState(){
+  return (await cmd("Runtime.evaluate",{expression:"(async()=>{const r=await navigator.serviceWorker.getRegistration();return {waiting:!!r.waiting,installing:!!r.installing,keys:await caches.keys()}})()",awaitPromise:true,returnByValue:true})).result.value;
+ }
+ async function waitState(predicate){
+  const end=Date.now()+20000;while(Date.now()<end){const state=await registrationState();if(predicate(state))return state;await sleep(200)}throw Error("Service worker lifecycle timeout");
+ }
+ async function update(){
+  await cmd("Runtime.evaluate",{expression:"(async()=>{const r=await navigator.serviceWorker.getRegistration();await r.update()})()",awaitPromise:true,returnByValue:true});
+ }
+ try{
+  await writeFile("dist/style.css",originalCss+"\n/* intentionally mismatched test asset */\n");
+  await writeFile("dist/sw.js",candidate);
+  await ev("window.updateStates=[];navigator.serviceWorker.getRegistration().then(r=>r.addEventListener('updatefound',()=>{const w=r.installing;w.addEventListener('statechange',()=>window.updateStates.push(w.state))}))");
+  await update();
+  await until("window.updateStates.includes('redundant')");
+  const rejected=await waitState(s=>!s.installing&&!s.waiting&&!s.keys.includes("splitlume-shell:/:ci-update-candidate"));
+  assert.ok(rejected.keys.includes(originalCache),"Active release must survive rejected update");
+  await writeFile("dist/style.css",originalCss);
+  await writeFile("dist/sw.js",candidate.replace('ci-update-candidate','ci-update-valid'));
+  await update();
+  const waiting=await waitState(s=>s.waiting&&s.keys.includes("splitlume-shell:/:ci-update-valid"));
+  assert.ok(waiting.keys.includes(originalCache),"Old cache must survive while controlled tab is open");
+  await cmd("Page.navigate",{url:"about:blank"});
+  await sleep(1200);
+  await cmd("Page.navigate",{url:"http://127.0.0.1:8765/index.html"});
+  await until(heading("Welcome back"));
+  await waitState(s=>!s.waiting&&s.keys.includes("splitlume-shell:/:ci-update-valid")&&!s.keys.includes(originalCache));
+  await byLabel("Passphrase",pass);await click("Unlock");await until(heading("Overview"));
+  await click("Groups");await click("Open group");await until(has("Everyone is settled up."));
+  console.log("PASS: CSP blocks inline scripts; failed update retains active cache; valid update waits, activates and preserves encrypted data");
+ }finally{
+  await writeFile("dist/sw.js",originalWorker);await writeFile("dist/style.css",originalCss);
+ }
  console.log("PASS: offline reload, unlock, settlement and persistent encrypted data; only static assets cached");
  console.log("PASS: data export, authenticated deletion and recovery; onboarding, unlock failure, lock, reload, group persistence, expenses, multiple payers, exact splits, settlements, undo, five responsive widths and system themes");
 }finally{ws.close()}

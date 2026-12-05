@@ -19,4 +19,5 @@ const hash=createHash("sha256");
 const template=await readFile("sw.template.js","utf8");hash.update(template);
 for(const asset of assets){hash.update(asset);hash.update(await readFile("dist/"+asset))}
 const release=hash.digest("hex").slice(0,24);
-await writeFile("dist/sw.js","const RELEASE="+JSON.stringify(release)+";\nconst ASSETS="+JSON.stringify(assets)+";\n"+template);
+const integrity=Object.fromEntries(await Promise.all(assets.map(async asset=>[asset,"sha256-"+createHash("sha256").update(await readFile("dist/"+asset)).digest("base64")])));
+await writeFile("dist/sw.js","const RELEASE="+JSON.stringify(release)+";\nconst ASSETS="+JSON.stringify(assets)+";\n"+"const INTEGRITY="+JSON.stringify(integrity)+";\n"+template);
