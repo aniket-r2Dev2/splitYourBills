@@ -1,0 +1,38 @@
+import assert from "node:assert/strict";
+import { chromium, firefox, webkit } from "playwright";
+const engines={chromium,firefox,webkit};
+const engine=process.argv[2];
+assert.ok(Object.hasOwn(engines,engine),"Unknown browser");
+const browser=await engines[engine].launch();
+const context=await browser.newContext({viewport:{width:390,height:844},colorScheme:"light",serviceWorkers:"allow"});
+const page=await context.newPage();
+const pass="cross browser test passphrase";
+const url="http://127.0.0.1:8765/index.html";
+const heading=async name=>{await page.getByRole("heading",{name,exact:true,level:1}).waitFor()};
+const click=async name=>page.getByRole("button",{name,exact:true}).click();
+const fill=async (name,value)=>page.getByLabel(name,{exact:true}).fill(value);
+const visible=async text=>page.getByText(text,{exact:true}).first().waitFor();
+try{
+ await page.goto(url);await heading("Create your local profile");
+ await fill("Your name","Browser owner");await fill("Passphrase",pass);await click("Create profile");await heading("Overview");
+ await click("Groups");await fill("Group name","Offline trip");await click("Create group");
+ await click("Open group: Offline trip");await fill("Participant name","Alex");await click("Add participant");await page.getByLabel("Include Alex",{exact:true}).waitFor();
+ await fill("Description","Dinner");await fill("Total amount (₹)","100.00");await fill("Paid by Browser owner","100.00");await click("Add expense");await visible("Alex pays Browser owner: ₹50.00");
+ for(const width of [320,390,768,1440]){
+  await page.setViewportSize({width,height:900});
+  assert.ok(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth),"Horizontal overflow at "+width);
+ }
+ for(const colorScheme of ["light","dark"]){
+  await page.emulateMedia({colorScheme});
+  assert.equal(await page.evaluate(()=>getComputedStyle(document.documentElement).getPropertyValue("--bg").trim()),colorScheme==="dark"?"#111816":"#fafaf9");
+ }
+ await page.waitForFunction(()=>!!navigator.serviceWorker.controller,{},{timeout:30000});
+ await context.setOffline(true);
+ await page.reload();await heading("Welcome back");await fill("Passphrase",pass);await click("Unlock");await heading("Overview");
+ await click("Groups");await click("Open group: Offline trip");await visible("Alex pays Browser owner: ₹50.00");
+ await fill("Settlement amount (₹)","50.00");await click("Record settlement");await visible("Everyone is settled up.");
+ await page.reload();await heading("Welcome back");await fill("Passphrase",pass);await click("Unlock");await heading("Overview");
+ await click("Groups");await click("Open group: Offline trip");await visible("Everyone is settled up.");
+ await context.setOffline(false);
+ console.log("PASS "+engine+": onboarding, expense, responsive themes, offline reload, settlement and persistence");
+}finally{await browser.close()}
