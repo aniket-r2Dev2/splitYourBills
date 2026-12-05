@@ -25,7 +25,7 @@ jobs:
       - run: npm audit --audit-level=high
       - name: Browser onboarding and responsive UI
         run: |
-          python3 -m http.server 8765 --directory dist --bind 127.0.0.1 > /tmp/splitlume-http.log 2>&1 &
+          python3 test/serve.py > /tmp/splitlume-http.log 2>&1 &
           server=$!
           profile=$(mktemp -d)
           cleanup() {
