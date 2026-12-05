@@ -12,3 +12,5 @@ button,input,select{max-width:100%;min-width:0}button,label{overflow-wrap:anywhe
 input[type=date],input[type=file]{width:100%;min-inline-size:0;max-inline-size:100%}
 input[type=date]::-webkit-date-and-time-value{min-width:0;text-align:left}
 legend{max-width:100%;overflow-wrap:anywhere}
+
+fieldset{margin:0;min-inline-size:0;max-inline-size:100%}legend{white-space:normal;max-inline-size:100%;font-size:1rem}
